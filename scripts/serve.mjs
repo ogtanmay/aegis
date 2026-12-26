@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
+import { existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
 import { extname, normalize } from 'node:path'
@@ -125,4 +126,10 @@ const server = createServer(async (req, res) => {
 
 const port = Number(process.env.PORT) || 3000
 const host = process.env.HOST || '0.0.0.0'
+const webIndex = new URL('../dist/web/index.html', import.meta.url)
+const standalone = new URL('../dist/AEGIS.html', import.meta.url)
+if (!existsSync(webIndex) && !existsSync(standalone)) {
+  console.log('dist/ not found — building AEGIS...')
+  await import('./build.mjs')
+}
 server.listen(port, host, () => console.log(`AEGIS http://${host}:${port}/   Motion Lab /lab`))
