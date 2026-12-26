@@ -27,9 +27,24 @@ function statues(hero,suits){
       const key=meshes.map(([g,u])=>g.id+':'+u.elements.map(f=>Math.round(f*2000)).join(',')).join('/')
       let g=cache.get(key)
       if(!g){
-        const pieces=meshes.map(([original,matrix])=>original.clone().applyMatrix4(matrix))
-        g=pieces.length===1?pieces[0]:mergeGeometries(pieces)
-        if(pieces.length>1)pieces.forEach(p=>p.dispose())
+        const raw=meshes.map(([original,matrix])=>original.clone().applyMatrix4(matrix))
+        if(raw.length===1){
+          g=raw[0]
+        }else{
+          const anyNonIndexed=raw.some(p=>!p.index),anyIndexed=raw.some(p=>!!p.index)
+          const pieces=anyNonIndexed&&anyIndexed?raw.map(p=>{
+            if(!p.index)return p
+            const ni=p.toNonIndexed()
+            p.dispose()
+            return ni
+          }):raw
+          const common=Object.keys(pieces[0].attributes).filter(name=>pieces.every(p=>name in p.attributes))
+          for(const p of pieces){
+            for(const name of Object.keys(p.attributes))if(!common.includes(name))p.deleteAttribute(name)
+          }
+          g=mergeGeometries(pieces)
+          pieces.forEach(p=>p.dispose())
+        }
         g.computeBoundingSphere()
         cache.set(key,g)
       }

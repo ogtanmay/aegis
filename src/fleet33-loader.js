@@ -7,7 +7,9 @@ export function readUnit(kind,fine){
  const key=kind+'#'+fine
  if(loaded.has(key))return loaded.get(key)
  const hero=fine==='hero'
- const str=atob(hulls[kind+(hero?'_hero':fine?'':'_far')])
+ const encoded=hulls[kind+(hero?'_hero':fine?'':'_far')]
+ if(typeof encoded!=='string')throw Error('Fleet hull not loaded: '+kind)
+ const str=atob(encoded)
  const bytes=new Uint8Array(str.length)
  for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i)
  const reader=new DataView(bytes.buffer)

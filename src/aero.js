@@ -26,8 +26,8 @@ export function ionFront(scene){
      float sector=(a/6.2831853+.5)*64.,i=floor(sector);
      float fleck=band((fract(sector)-.5)*r,.042+.015*hash(i+43.5))*
        band(r-(.3+.38*hash(i))*(.71+.86*u),.062)*step(.66,hash(i+9.));
-     float alpha=(mist+spray+.78*fleck)*smoothstep(.15,.43,r)*(1.-smoothstep(.81,.985,r))
-       *(1.-smoothstep(.12,1.,u))*smoothstep(.5,2.1,1./gl_FragCoord.w);
+     float alpha=(mist+spray+.55*fleck)*smoothstep(.18,.45,r)*(1.-smoothstep(.78,.97,r))
+       *(1.-smoothstep(.10,1.,u))*smoothstep(.5,2.1,1./gl_FragCoord.w)*.34;
      gl_FragColor=vec4(mix(ink,vec3(.84,.94,1.),.62),alpha);
    }`
  })
@@ -46,14 +46,14 @@ export function ionFront(scene){
  }
  function move(dt,p,d){
    age+=dt
-   front.visible=age<.274
+   front.visible=age<.21
    if(!front.visible)return
-   const u=uniforms.u.value=age/.274
+   const u=uniforms.u.value=age/.21
    if(!fixed){
      front.position.copy(p);front.position.y+=1.074
      front.quaternion.setFromUnitVectors(normal,d)
    }
-   front.scale.setScalar(.52+7.13*u)
+   front.scale.setScalar(.44+4.1*u)
  }
  return {start,move,clear(){front.visible=false;age=1},get gain(){return fixed?0:1-smooth(sat(age/.35))}}
 }
@@ -86,41 +86,35 @@ export function maneuvers(scene,sound){
  let reverse=0,reversed=0,rebounding=false
  const pushAxis=new V(),takeoff=new V(),lift=.135
  let taps={},clock=0,duration=0,slide=0,spin=0,flip=0,drift=0,delay=0,burst=0,active=false
- // A bank while boosting rolls the suit around the flight axis. It never
- // takes ownership of velocity, unlike the double-tap evasive roll.
- let bankSide=0,bankTime=0,bankSpin=0,held=0,heldFor=0,latched=0
+ // F3: Sustained G-Force Banking — normal turns smoothly bank without triggering
+ // involuntary 360-degree barrel rolls. Deliberate evasive rolls use double-tap A/D,
+ // mid-air L, or A/D + V and grant brief lock-breaking i-frames.
+ let bankSide=0,bankTime=0,bankSpin=0,held=0,heldFor=0,latched=0,evadeTimer=0
  function clearBank(){
    bankSide=bankTime=bankSpin=held=heldFor=latched=0
  }
  function levelBank(dt){
-   // Blend to the closest upright pose over at most 180 ms, including when
-   // a manual stunt or a combat action takes over half way through a turn.
    held=heldFor=latched=bankSide=0
    if(Math.abs(bankSpin)>Math.PI)bankSpin-=Math.sign(bankSpin)*TAU
    bankSpin=Math.sign(bankSpin)*Math.max(0,Math.abs(bankSpin)-dt*18)
  }
  function steer(dt,eligible,side,mouse,speed){
-   if(active||burst>0||(!bankSide&&bankSpin)){levelBank(dt);return}
-   // Ignore fine reticle corrections. A turn must be sustained long enough
-   // to leave room for the manual A/D + V chord.
-   const sign=eligible?(side||(Math.abs(mouse)>.24?Math.sign(mouse):0)):0
-   if(sign!==held){held=sign;heldFor=0}
-   heldFor+=dt
-   if(!sign&&heldFor>=.11)latched=0
-   if(bankSide){
-     bankTime+=dt
-     const f=sat(bankTime/.62)
-     bankSpin=-bankSide*TAU*(.14*f+.86*smooth(f))
-     if(f>=1)bankSide=bankSpin=0
-   }
-   if(!bankSide&&sign&&sign!==latched&&heldFor>=(side?.09:.048)&&speed>19){
-     latched=bankSide=sign;bankTime=0
-     sound.trick('roll',sign)
-   }
+   if(active||burst>0){levelBank(dt);return}
+   const targetBank=eligible&&speed>14?Math.max(-1,Math.min(1,(side||0)+mouse*.55))*-.32:0
+   bankSpin+=(targetBank-bankSpin)*(1-Math.exp(-dt*9.5))
+   bankSide=0
+ }
+ function evadeRoll(side,p,dir,right){
+   if(active||!side)return false
+   active=true;slide=side<0?-1:1;clock=0;duration=.56;evadeTimer=.58
+   lateral.copy(right)
+   if(p&&dir)jet(p,dir)
+   sound.trick('roll',slide)
+   return true
  }
  function reset(){
    clearBank()
-   front.clear();brakeAge=3;arrest=false;coast=brakeStrength=slip=actual=0
+   front.clear();brakeAge=3;arrest=false;coast=brakeStrength=slip=actual=0;evadeTimer=0
    reverse=reversed=0;taps={};clock=duration=slide=spin=flip=drift=delay=burst=0;active=rebounding=false
  }
  function jet(p,d){
@@ -169,13 +163,13 @@ export function maneuvers(scene,sound){
    if(k!=='KeyA'&&k!=='KeyD')return
    const t=performance.now(),last=taps[k]??-1000;taps[k]=t
    if(t-last<325&&!active){
-     active=true;slide=k==='KeyA'?-1:1;clock=0;duration=.65
+     active=true;slide=k==='KeyA'?-1:1;clock=0;duration=.62;evadeTimer=.62
      lateral.copy(right);taps[k]=-1000;sound.trick('roll',slide)
    }
  }
  function update(dt,air,skid,velocity){
-    delay-=dt;burst-=dt
-    if(!air){reverse=0;active=rebounding=false;burst=0;drift=0;spin=flip=0}
+    delay-=dt;burst-=dt;evadeTimer=Math.max(0,evadeTimer-dt)
+    if(!air){reverse=0;active=rebounding=false;burst=0;drift=0;spin=flip=0;evadeTimer=0}
     if(active){
       if(rebounding&&clock<duration*lift&&clock+dt>=duration*lift){
         jet(takeoff,pushAxis);sound.trick('spring')
@@ -234,10 +228,11 @@ export function maneuvers(scene,sound){
    const angle=Math.PI*smooth(sat(1-reverse/.73)),d=angle-reversed;reversed=angle
    return d
  }
- return {key,reset,update,move,jet,reversal,trim,ignition,front,spring,steer,levelBank,
+ return {key,reset,update,move,jet,reversal,trim,ignition,front,spring,steer,levelBank,evadeRoll,
     get busy(){return active||burst>0},
-    collide(){levelBank(0);reverse=reversed=burst=0;active=rebounding=false;spin=flip=0},
+    get evading(){return evadeTimer>0},
+    collide(){levelBank(0);reverse=reversed=burst=0;active=rebounding=false;spin=flip=0;evadeTimer=0},
     get rebound(){return rebounding?clock/duration:0},
     get phase(){return brakeAge},get settle(){return brakeStrength},get slip(){return slip*actual},get carve(){return actual},get roll(){return spin+bankSpin},get flip(){return flip},get drift(){return drift},get dash(){return burst>0},
-    get label(){return rebounding?'Back vault':burst>0?'Air dash':active?(slide?'Barrel roll':reverse>0?'Reversal':'Flip'):bankSide?'Barrel roll':drift>.36?'Drift':''}}
+    get label(){return rebounding?'Back vault':burst>0?'Air dash':active?(slide?'Evasive roll':reverse>0?'Reversal':'Flip'):drift>.36?'Airbrake':''}}
 }

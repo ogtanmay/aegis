@@ -44,7 +44,8 @@ const suits=[
   voice(1.27, 'glass',25,.78,1.09,1.72,.88,.084), // Rescue
   voice(1.09, 'blade',21,.64,.48,1.38,.37,.024), // Stealth
   voice(.91,  'iron', 31,1.14,.96,1.39,.74,-.044), // Silver Centurion
-  voice(1.24, 'arc',  20,.88,1.18,1.71,1.18,.118)  // Marvel Rivals
+  voice(1.24, 'arc',  20,.88,1.18,1.71,1.18,.118), // Model 51
+  voice(1.14, 'arc',  25,.92,1.07,1.56,.89, .082)  // Mark 42
 ]
 
 export function audio(){
@@ -688,6 +689,7 @@ export function audio(){
     }
     const laser=op.laser??(t-lastLaser<.128)
     const ground=op.grounded??!flying
+    const tony=!!op.tony
     const action=op.action||'idle',flame=op.flame?1:0
     const vertical=clamp(op.vertical||0,-120,120),cover=clamp(op.cover||0)
     const dt=clamp(t-lastTick,0,.1)
@@ -722,7 +724,7 @@ export function audio(){
     const k=Math.sqrt(pitch)
     flightBed('spool','spin',t,(.53+spool*.81)*k,.34*spool,-.31,.04)
     flightBed('preheat','turbine',t,(.49+spool*.54)*k,.29*spool,.34,.047,.45)
-    if(ground&&previous.speed>6&&speed<previous.speed-.79&&t-lastSkid>.39){
+    if(!tony&&ground&&previous.speed>6&&speed<previous.speed-.79&&t-lastSkid>.39){
       lastSkid=t
       cue(t,'hiss',.24,.96,[-.44,.43,.115],.24)
     }
@@ -737,11 +739,11 @@ export function audio(){
     if((fast<.28&&previous.boost>=.28)||(!flying&&previous.flying))release(t,.87)
     if(slide>.23&&previous.slide<=.23)trick('drift',bank)
     if(dive>.4&&previous.dive<=.4)trick('dive',bank)
-    if(ground&&!previous.ground){footfall(t,1.08,true,clamp(-previous.vertical/34));stepTime=t+.16}
+    if(!tony&&ground&&!previous.ground){footfall(t,1.08,true,clamp(-previous.vertical/34));stepTime=t+.16}
     const leg=Number.isFinite(op.stride)?(op.stride<.5?0:1):-1
     const stepped=leg<0?t>=stepTime:leg!==previousStep&&t>=stepTime-.045
     previousStep=leg
-    if(ground&&speed>1.3&&stepped&&runClock<1.38&&action!=='backroll'&&action!=='dodge'){
+    if(!tony&&ground&&speed>1.3&&stepped&&runClock<1.38&&action!=='backroll'&&action!=='dodge'){
       footfall(t,.36+.34*clamp(speed/11))
       stepTime=t+(leg>=0?.12:1/(2.66+clamp(speed,0,13)*.216))
     }
@@ -783,12 +785,13 @@ export function audio(){
     const roll=bank*.32
     const wave=.5+.3*Math.sin(t*2.17)+.18*Math.cos(t*3.13)
     const load=.34+.46*throttle+.16*fast+.08*slide
-    flightBed('hull','pressureHull',t,.83+.17*pace+.064*pull,thrust*fast*.39,0,.12)
-    flightBed('motor','compressor',t,k*(.71+.56*throttle+.025*wave+.19*pull-.11*fall),thrust*(.119+.135*load),.04,.158)
-    flightBed('cart','turbine',t,k*(.54+.53*throttle+.022*wave+.09*pull),thrust*(.084+.089*load),-.24+roll,.117)
-    flightBed('nozzle','nozzle',t,k*(.72+.57*throttle),thrust*(.123+.086*fast),.21+roll,.072)
-    flightBed('impeller','impeller',t,k*(.45+.53*throttle),thrust*(.028+.044*fast+.02*slide),-.26+roll,.12)
-    flightBed('boost','pressure',t,.76+.18*throttle+.04*wave,thrust*(.064+.36*fast+.1*slide),0,.072)
+    const suitPitchMod=op.hulkbuster?.68:suitNo===35?1.18:suitNo===36?1.10:1
+    flightBed('hull','pressureHull',t,.83+.17*pace+.064*pull,thrust*fast*(op.hulkbuster?.58:.39),0,.12)
+    flightBed('motor','compressor',t,k*suitPitchMod*(.71+.56*throttle+.025*wave+.19*pull-.11*fall),thrust*(.119+.135*load),.04,.158)
+    flightBed('cart','turbine',t,k*suitPitchMod*(.54+.53*throttle+.022*wave+.09*pull),thrust*(.084+.089*load),-.24+roll,.117)
+    flightBed('nozzle','nozzle',t,k*suitPitchMod*(.72+.57*throttle),thrust*(.123+.086*fast),.21+roll,.072)
+    flightBed('impeller','impeller',t,k*suitPitchMod*(.45+.53*throttle),thrust*(.028+.044*fast+.02*slide),-.26+roll,.12)
+    flightBed('boost','pressure',t,(.76+.18*throttle+.04*wave)*suitPitchMod,thrust*(.064+.36*fast+.1*slide),0,.072)
     flightBed('comet','turbine',t,1.14+.25*fast,.186*fast*thrust*+(suitNo===20),.41+roll,.061,.32)
     ambientBed('roundMotor','rumble',t,.64+.26*spinLoad,spinRide?.045+.113*spinLoad:0,-.17,.16)
     ambientBed('airL','slip',t,.62+.61*pace+.08*bank,duck*.016+.136*spinLoad+.23*gust*(1-.18*bank),-.72+roll*.41,.087,.167)
@@ -811,10 +814,28 @@ export function audio(){
     bed('beamR','spin',t,k*(1.04+.33*heat+.16*cycle),level*(.112+.04*grain)*Math.sqrt(tone.interval/1.36),width,.031,.68)
     bed('echo','nozzle',t,k*(1.17+.59*near+.076*grain),level*.32,(cycle-.5)*width,.037,.27)
   }
+  function thunderclap(){
+    if(!ctx||!enabled)return
+    const t=ctx.currentTime
+    cue(t,'burst',.95,.55,0,.38)
+    cue(t+.03,'rumble',.85,.48,0,.62)
+  }
+  function lightning(){
+    if(!ctx||!enabled)return
+    const t=ctx.currentTime
+    cue(t,'fry',.55,1.25,[-.4,.4,.15],.28)
+    cue(t+.18,'rumble',.68,.42,0,.95)
+  }
+  function sonicBoom(){
+    if(!ctx||!enabled)return
+    const t=ctx.currentTime
+    cue(t,'burst',.82,.72,0,.22)
+    cue(t+.05,'whoosh',.58,.64,0,.42)
+  }
   function toggle(){
     setMuted(!muted)
     return !muted
   }
-  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,
+  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,thunderclap,lightning,sonicBoom,
     getMix:()=>({...mix}),setMix,setMuted,get muted(){return muted}}
 }

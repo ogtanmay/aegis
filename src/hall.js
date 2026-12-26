@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {streetKit} from './people21.js'
 import {assemblyDuration} from './assembly.js'
+import {TONY_OUTFITS,resolveTonyOutfit,cycleTonyOutfit,loadTonyOutfitId,saveTonyOutfitId} from './stark-outfits.js'
 
 const {sin,cos,min,max,sqrt,PI}=Math
 const TAU=2*PI,clamp=(x,a,b)=>max(a,min(b,x))
@@ -31,11 +32,81 @@ function form(n,rows,modify){
   return g
 }
 
+// Procedural vintage aviation-rock graphic decal for the Avengers (2012) tee.
+function makeSabbathTeeTexture(){
+  if(typeof document==='undefined')return null
+  const canvas=document.createElement('canvas')
+  canvas.width=256;canvas.height=256
+  const ctx=canvas.getContext('2d')
+  ctx.clearRect(0,0,256,256)
+  // Subtle washed vintage charcoal base blend
+  ctx.fillStyle='#1c1e24'
+  ctx.fillRect(0,0,256,256)
+  // Distressed ochre / amber vintage poster header stripe
+  ctx.fillStyle='#d89c3a'
+  ctx.fillRect(28,24,200,22)
+  ctx.fillStyle='#191b20'
+  ctx.font='900 17px Arial, sans-serif'
+  ctx.textAlign='center'
+  ctx.fillText('TOUR  1978',128,41)
+  // Crimson & gold swept aviation wings flanking the Arc Reactor center
+  ctx.strokeStyle='#c94a36'
+  ctx.lineWidth=7
+  ctx.beginPath()
+  ctx.moveTo(30,118);ctx.lineTo(90,94);ctx.lineTo(128,118);ctx.lineTo(166,94);ctx.lineTo(226,118)
+  ctx.stroke()
+  ctx.strokeStyle='#e8c067'
+  ctx.lineWidth=4
+  ctx.beginPath()
+  ctx.moveTo(42,136);ctx.lineTo(94,116);ctx.lineTo(128,136);ctx.lineTo(162,116);ctx.lineTo(214,136)
+  ctx.stroke()
+  // Vintage pilot helmet crest + lower distressed rock graphic bars
+  ctx.fillStyle='#d8ccb4'
+  ctx.beginPath()
+  ctx.arc(128,164,26,PI,0)
+  ctx.lineTo(154,186);ctx.lineTo(102,186);ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle='#242832'
+  ctx.fillRect(108,158,40,12)
+  ctx.fillStyle='#c94a36'
+  ctx.fillRect(46,200,164,12)
+  ctx.fillStyle='#d8ccb4'
+  ctx.fillRect(68,220,120,8)
+  const tex=new T.CanvasTexture(canvas)
+  tex.colorSpace=T.SRGBColorSpace
+  tex.needsUpdate=true
+  return tex
+}
+
+function makeTriangleShape(r){
+  const s=new T.Shape()
+  s.moveTo(-r,.58*r)
+  s.lineTo(r,.58*r)
+  s.lineTo(0,-r)
+  s.closePath()
+  return s
+}
+
+function makeLapelGeometry(side){
+  const s=new T.Shape()
+  s.moveTo(side*.022,.20)
+  s.lineTo(side*.066,.475)
+  s.lineTo(side*.132,.435)
+  s.lineTo(side*.098,.375)
+  s.lineTo(side*.128,.355)
+  s.lineTo(side*.048,.18)
+  s.closePath()
+  const g=new T.ExtrudeGeometry(s,{depth:.014,bevelEnabled:true,bevelSegments:2,bevelSize:.003,bevelThickness:.003})
+  g.translate(0,0,-.007)
+  return g
+}
+
 // Builds Tony Stark directly from the in-game NPC streetKit (src/people21.js)
 // and drives the exact 2-bone IK knee, ankle, elbow, torso and head walk cycle
-// from src/pedestrians.js, accented with Tony's chest Arc Reactor and goatee.
+// from src/pedestrians.js, accented with Tony's chest Arc Reactor, goatee, and
+// swappable movie outfits (Stark Executive, Avengers 2012, Iron Man 3).
 // Exported so open-city civilian Tony Stark (src/prehensile.js) shares the exact model!
-export function createTonyNpc(parent){
+export function createTonyNpc(parent,initialOutfitId){
   const group=new T.Group()
   group.name='Tony Stark NPC'
   parent.add(group)
@@ -85,26 +156,261 @@ export function createTonyNpc(parent){
   })
   const contact=batch('Contact shadows',new T.PlaneGeometry().rotateX(-PI*.5),3,shadeMat)
 
+  // Trunk-mounted Arc Reactor (both Circular and Avengers 1 Triangular New Element)
   const arcAnchor=new T.Group()
+  arcAnchor.name='Tony · Torso Anchor'
   arcAnchor.matrixAutoUpdate=false
-  const bezel=new T.Mesh(
-    new T.CylinderGeometry(.044,.048,.018,18),
-    new T.MeshStandardMaterial({color:0x9bd2e8,metalness:.88,roughness:.2})
-  )
+  const arcCoreMat=new T.MeshBasicMaterial({color:0x84f3ff})
+  const arcRingMat=new T.MeshBasicMaterial({color:0xffffff})
+  const arcMetalMat=new T.MeshStandardMaterial({color:0x9bd2e8,metalness:.88,roughness:.2})
+
+  const circleArc=new T.Group()
+  circleArc.name='Tony · Circle Arc Reactor'
+  const bezel=new T.Mesh(new T.CylinderGeometry(.044,.048,.018,18),arcMetalMat)
   bezel.rotation.x=PI*.5;bezel.position.set(0,.338,.133)
-  const core=new T.Mesh(
-    new T.CylinderGeometry(.033,.033,.022,18),
-    new T.MeshBasicMaterial({color:0x84f3ff})
-  )
+  const core=new T.Mesh(new T.CylinderGeometry(.033,.033,.022,18),arcCoreMat)
   core.rotation.x=PI*.5;core.position.set(0,.338,.135)
-  const coreRing=new T.Mesh(
-    new T.TorusGeometry(.021,.0045,6,18),
-    new T.MeshBasicMaterial({color:0xffffff})
-  )
+  const coreRing=new T.Mesh(new T.TorusGeometry(.021,.0045,6,18),arcRingMat)
   coreRing.position.set(0,.338,.147)
-  arcAnchor.add(bezel,core,coreRing)
+  circleArc.add(bezel,core,coreRing)
+
+  const triangleArc=new T.Group()
+  triangleArc.name='Tony · Triangle Arc Reactor'
+  const triBezel=new T.Mesh(
+    new T.ExtrudeGeometry(makeTriangleShape(.052),{depth:.014,bevelEnabled:true,bevelSegments:2,bevelSize:.004,bevelThickness:.004}),
+    arcMetalMat
+  )
+  triBezel.position.set(0,.342,.130)
+  const triCore=new T.Mesh(
+    new T.ExtrudeGeometry(makeTriangleShape(.038),{depth:.016,bevelEnabled:false}),
+    arcCoreMat
+  )
+  triCore.position.set(0,.342,.133)
+  const triInner=new T.Mesh(
+    new T.ExtrudeGeometry(makeTriangleShape(.021),{depth:.018,bevelEnabled:false}),
+    arcRingMat
+  )
+  triInner.position.set(0,.342,.134)
+  triangleArc.add(triBezel,triCore,triInner)
+  triangleArc.visible=false
+  arcAnchor.add(circleArc,triangleArc)
+
+  // Shared PBR materials for sculpted movie outfit accessories
+  const brushedSilverMat=new T.MeshStandardMaterial({color:0xcad4df,metalness:.92,roughness:.18})
+  const darkMetalMat=new T.MeshStandardMaterial({color:0x2b303a,metalness:.84,roughness:.3})
+  const goldImplantMat=new T.MeshStandardMaterial({color:0xe8be62,emissive:0x664510,emissiveIntensity:.45,metalness:.92,roughness:.18})
+  const leatherMat=new T.MeshStandardMaterial({color:0x2c2018,metalness:.06,roughness:.76})
+  const nylonMat=new T.MeshStandardMaterial({color:0x1b1e25,metalness:.08,roughness:.84})
+  const blazerClothMat=new T.MeshStandardMaterial({color:0x2b313d,metalness:.03,roughness:.74})
+  const innerTeeMat=new T.MeshStandardMaterial({color:0x14171d,metalness:.02,roughness:.86})
+  const pocketSqMat=new T.MeshStandardMaterial({color:0xe5ebf2,metalness:.02,roughness:.68})
+  const henleyMat=new T.MeshStandardMaterial({color:0x333944,metalness:.02,roughness:.85})
+  const parkaFabricMat=new T.MeshStandardMaterial({color:0x1f3045,metalness:.04,roughness:.8})
+  const furTrimMat=new T.MeshStandardMaterial({color:0x786858,metalness:0,roughness:.94})
+  const diyRedMat=new T.MeshStandardMaterial({color:0x8e2420,metalness:.75,roughness:.28})
+  const ledCyanMat=new T.MeshBasicMaterial({color:0x74f2ff})
+
+  // 1. Avengers 1 · Vintage Rock Graphic Tee chest & back print
+  const sabbathGroup=new T.Group()
+  sabbathGroup.name='Tony · Outfit sabbathGraphic'
+  const sabbathTex=makeSabbathTeeTexture()
+  const sabbathMat=new T.MeshStandardMaterial({
+    color:sabbathTex?0xffffff:0x2a2d36,
+    map:sabbathTex||null,
+    roughness:.86,metalness:.02,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+  })
+  const chestDecal=new T.Mesh(
+    new T.CylinderGeometry(.138,.132,.23,16,1,true,-PI*.33,PI*.66),
+    sabbathMat
+  )
+  chestDecal.position.set(0,.285,.006)
+  const backDecal=new T.Mesh(
+    new T.BoxGeometry(.155,.11,.008),
+    new T.MeshStandardMaterial({color:0x36343a,roughness:.9,metalness:.02})
+  )
+  backDecal.position.set(0,.335,-.126)
+  const backStripe=new T.Mesh(new T.BoxGeometry(.115,.018,.01),new T.MeshStandardMaterial({color:0xd89c3a,roughness:.85}))
+  backStripe.position.set(0,.365,-.128)
+  sabbathGroup.add(chestDecal,backDecal,backStripe)
+  arcAnchor.add(sabbathGroup)
+
+  // 2. Avengers 1 · Stark Tower Open Blazer (sculpted lapels, inner dark tee, pocket square)
+  const openBlazerGroup=new T.Group()
+  openBlazerGroup.name='Tony · Outfit openBlazer'
+  const innerV=new T.Mesh(new T.CylinderGeometry(.112,.092,.25,12,1,true,-PI*.24,PI*.48),innerTeeMat)
+  innerV.position.set(0,.335,.032)
+  const leftLapel=new T.Mesh(makeLapelGeometry(1),blazerClothMat)
+  leftLapel.position.set(0,0,.134)
+  const rightLapel=new T.Mesh(makeLapelGeometry(-1),blazerClothMat)
+  rightLapel.position.set(0,0,.134)
+  const pocketSquare=new T.Mesh(new T.BoxGeometry(.044,.014,.012),pocketSqMat)
+  pocketSquare.position.set(.096,.342,.135)
+  pocketSquare.rotation.z=.09
+  const blazerCollarBack=new T.Mesh(new T.TorusGeometry(.092,.015,6,14,PI*1.15),blazerClothMat)
+  blazerCollarBack.rotation.x=PI*.5;blazerCollarBack.rotation.z=PI*.92
+  blazerCollarBack.position.set(0,.478,-.008)
+  const buttonTop=new T.Mesh(new T.CylinderGeometry(.009,.009,.008,8),darkMetalMat)
+  buttonTop.rotation.x=PI*.5;buttonTop.position.set(.018,.155,.124)
+  openBlazerGroup.add(innerV,leftLapel,rightLapel,pocketSquare,blazerCollarBack,buttonTop)
+  arcAnchor.add(openBlazerGroup)
+
+  // 3. Iron Man 3 · Malibu Workshop Henley placket + leather workshop belt
+  const henleyGroup=new T.Group()
+  henleyGroup.name='Tony · Outfit henleyPlacket'
+  const placket=new T.Mesh(new T.BoxGeometry(.034,.115,.012),henleyMat)
+  placket.position.set(0,.428,.116)
+  placket.rotation.x=-.24
+  henleyGroup.add(placket)
+  for(let b=0;b<3;b++){
+    const btn=new T.Mesh(new T.CylinderGeometry(.0055,.0055,.006,8),darkMetalMat)
+    btn.rotation.x=PI*.5
+    btn.position.set(0,.456-b*.028,.116+b*.006)
+    henleyGroup.add(btn)
+  }
+  arcAnchor.add(henleyGroup)
+
+  const beltGroup=new T.Group()
+  beltGroup.name='Tony · Outfit workshopBelt'
+  const beltBand=new T.Mesh(new T.CylinderGeometry(.172,.178,.044,16),leatherMat)
+  beltBand.scale.set(1.02,1,.74)
+  beltBand.position.set(0,.018,.002)
+  const beltBuckle=new T.Mesh(new T.BoxGeometry(.054,.048,.018),brushedSilverMat)
+  beltBuckle.position.set(0,.018,.134)
+  beltGroup.add(beltBand,beltBuckle)
+  arcAnchor.add(beltGroup)
+
+  // 4. Iron Man 3 · Tennessee Snow Parka fur-trimmed hood collar, storm flap & utility pockets
+  const parkaGroup=new T.Group()
+  parkaGroup.name='Tony · Outfit parkaTrim'
+  const furCollar=new T.Mesh(new T.TorusGeometry(.112,.034,8,18),furTrimMat)
+  furCollar.rotation.x=PI*.46
+  furCollar.position.set(0,.482,-.008)
+  const backHood=new T.Mesh(new T.SphereGeometry(.125,12,8,0,TAU,0,PI*.62),parkaFabricMat)
+  backHood.scale.set(1.15,.92,1.02)
+  backHood.rotation.x=-.95
+  backHood.position.set(0,.44,-.115)
+  const stormFlap=new T.Mesh(new T.BoxGeometry(.038,.44,.014),parkaFabricMat)
+  stormFlap.position.set(0,.22,.135)
+  parkaGroup.add(furCollar,backHood,stormFlap)
+  for(const s of [-1,1]){
+    const chestPocket=new T.Mesh(new T.BoxGeometry(.074,.078,.018),parkaFabricMat)
+    chestPocket.position.set(s*.098,.305,.124)
+    const flap=new T.Mesh(new T.BoxGeometry(.078,.018,.022),darkMetalMat)
+    flap.position.set(s*.098,.338,.128)
+    const lowerPocket=new T.Mesh(new T.BoxGeometry(.082,.092,.024),parkaFabricMat)
+    lowerPocket.position.set(s*.104,.072,.122)
+    parkaGroup.add(chestPocket,flap,lowerPocket)
+  }
+  arcAnchor.add(parkaGroup)
+
+  // 5. Iron Man 3 · Mansion Tactical cross-chest DIY bandolier + belt stun pouches
+  const tacticalGroup=new T.Group()
+  tacticalGroup.name='Tony · Outfit tacticalRig'
+  const strapFront=new T.Mesh(new T.BoxGeometry(.044,.52,.016),nylonMat)
+  strapFront.position.set(-.01,.255,.134)
+  strapFront.rotation.z=-.52
+  const strapBack=new T.Mesh(new T.BoxGeometry(.044,.52,.016),nylonMat)
+  strapBack.position.set(-.01,.255,-.126)
+  strapBack.rotation.z=.52
+  const chestClasp=new T.Mesh(new T.BoxGeometry(.054,.044,.024),brushedSilverMat)
+  chestClasp.position.set(-.064,.355,.140)
+  chestClasp.rotation.z=-.52
+  const tacBelt=new T.Mesh(new T.CylinderGeometry(.175,.181,.048,16),nylonMat)
+  tacBelt.scale.set(1.03,1,.76)
+  tacBelt.position.set(0,.02,.002)
+  tacticalGroup.add(strapFront,strapBack,chestClasp,tacBelt)
+  for(const [px,pz,glow] of [[.14,.08,true],[-.14,.08,false],[0,-.132,true]]){
+    const pouch=new T.Mesh(new T.BoxGeometry(.068,.082,.042),nylonMat)
+    pouch.position.set(px,.02,pz)
+    tacticalGroup.add(pouch)
+    if(glow){
+      const vial=new T.Mesh(new T.CylinderGeometry(.009,.009,.052,8),ledCyanMat)
+      vial.position.set(px,.02,pz+(pz>0?.024:-.024))
+      tacticalGroup.add(vial)
+    }
+  }
+  arcAnchor.add(tacticalGroup)
   group.add(arcAnchor)
 
+  // Arm & wrist anchors (zero-allocation matrix updates in pose())
+  const upperAnchors=[new T.Group(),new T.Group()]
+  const wristAnchors=[new T.Group(),new T.Group()]
+  const shortSleeveProps=[],rolledCuffProps=[],mk7BraceletProps=[]
+  const mk42ImplantProps=[],diyGauntletProps=[]
+  for(let idx=0;idx<2;idx++){
+    const s=idx===0?-1:1
+    upperAnchors[idx].matrixAutoUpdate=false
+    wristAnchors[idx].matrixAutoUpdate=false
+    group.add(upperAnchors[idx],wristAnchors[idx])
+
+    // Short-sleeve hem ring (Avengers tee)
+    const hem=new T.Mesh(new T.CylinderGeometry(.064,.062,.024,12),innerTeeMat)
+    hem.position.set(0,.032,0)
+    upperAnchors[idx].add(hem)
+    shortSleeveProps.push(hem)
+
+    // Rolled-up henley sleeve cuff (IM3 Malibu workshop)
+    const roll=new T.Mesh(new T.TorusGeometry(.059,.017,6,14),henleyMat)
+    roll.rotation.x=PI*.5
+    roll.position.set(0,.028,0)
+    upperAnchors[idx].add(roll)
+    rolledCuffProps.push(roll)
+
+    // Avengers 1 Mark VII metallic tracking bracelets on BOTH wrists
+    const cuff=new T.Group()
+    cuff.name='Tony · MkVII Bracelet '+(idx+1)
+    const band=new T.Mesh(new T.CylinderGeometry(.044,.041,.046,14),brushedSilverMat)
+    band.position.set(0,.03,0)
+    const ledA=new T.Mesh(new T.BoxGeometry(.012,.022,.008),ledCyanMat)
+    ledA.position.set(0,.03,.043)
+    const ledB=new T.Mesh(new T.BoxGeometry(.012,.022,.008),ledCyanMat)
+    ledB.position.set(s*.042,.03,0)
+    cuff.add(band,ledA,ledB)
+    wristAnchors[idx].add(cuff)
+    mk7BraceletProps.push(cuff)
+
+    // IM3 Malibu Workshop: Mark 42 gold subcutaneous transponder implants on right forearm,
+    // mechanical wristwatch on left wrist
+    if(s>0){
+      const implants=new T.Group()
+      implants.name='Tony · Mk42 Forearm Implants'
+      for(let k=0;k<3;k++){
+        const pip=new T.Mesh(new T.SphereGeometry(.009,8,6),goldImplantMat)
+        pip.position.set(.042,.065+k*.046,.014)
+        implants.add(pip)
+      }
+      wristAnchors[idx].add(implants)
+      mk42ImplantProps.push(implants)
+
+      // IM3 Mansion Tactical: Improvised DIY Repulsor-Taser Gauntlet on right forearm/hand
+      const diy=new T.Group()
+      diy.name='Tony · IM3 DIY Repulsor Gauntlet'
+      const shell=new T.Mesh(new T.CylinderGeometry(.056,.050,.115,12),brushedSilverMat)
+      shell.position.set(0,.048,0)
+      const coil=new T.Mesh(new T.TorusGeometry(.054,.01,6,14),diyRedMat)
+      coil.rotation.x=PI*.5;coil.position.set(0,.068,0)
+      const capBox=new T.Mesh(new T.BoxGeometry(.032,.072,.026),darkMetalMat)
+      capBox.position.set(.048,.055,.016)
+      const palmEmitter=new T.Mesh(new T.CylinderGeometry(.024,.024,.014,12),ledCyanMat)
+      palmEmitter.rotation.x=PI*.5;palmEmitter.position.set(0,-.042,.036)
+      diy.add(shell,coil,capBox,palmEmitter)
+      wristAnchors[idx].add(diy)
+      diyGauntletProps.push(diy)
+    }else{
+      const watch=new T.Group()
+      watch.name='Tony · Workshop Watch'
+      const strap=new T.Mesh(new T.CylinderGeometry(.042,.041,.024,12),darkMetalMat)
+      strap.position.set(0,.028,0)
+      const face=new T.Mesh(new T.CylinderGeometry(.02,.02,.012,12),brushedSilverMat)
+      face.rotation.z=PI*.5;face.position.set(-.042,.028,.006)
+      watch.add(strap,face)
+      wristAnchors[idx].add(watch)
+      mk42ImplantProps.push(watch)
+    }
+  }
+
+  // Head anchor: Tony's sculpted goatee + optional Avengers/IM3 tinted aviator lenses
   const headAnchor=new T.Group()
   headAnchor.matrixAutoUpdate=false
   const beardMat=new T.MeshStandardMaterial({color:0x191310,roughness:.82})
@@ -114,13 +420,95 @@ export function createTonyNpc(parent){
   chinBeard.position.set(0,-.083,.095)
   const soulPatch=new T.Mesh(new T.BoxGeometry(.016,.022,.018),beardMat)
   soulPatch.position.set(0,-.066,.101)
-  headAnchor.add(stache,chinBeard,soulPatch)
+
+  const aviatorGroup=new T.Group()
+  aviatorGroup.name='Tony · Tinted Aviators'
+  const aviatorLensMat=new T.MeshStandardMaterial({
+    color:0x9c5520,emissive:0x361905,emissiveIntensity:.35,
+    metalness:.55,roughness:.16,transparent:true,opacity:.72
+  })
+  const aviatorRimMat=new T.MeshStandardMaterial({color:0x3c2d22,metalness:.88,roughness:.24})
+  for(const s of [-1,1]){
+    const lens=new T.Mesh(new T.CylinderGeometry(.026,.024,.005,14),aviatorLensMat)
+    lens.rotation.x=PI*.5;lens.scale.set(1.12,.92,1)
+    lens.position.set(s*.042,.004,.116)
+    const rim=new T.Mesh(new T.TorusGeometry(.026,.0028,6,16),aviatorRimMat)
+    rim.scale.set(1.12,.92,1)
+    rim.position.set(s*.042,.004,.116)
+    aviatorGroup.add(lens,rim)
+  }
+  const bridge=new T.Mesh(new T.BoxGeometry(.032,.004,.004),aviatorRimMat)
+  bridge.position.set(0,.011,.117)
+  aviatorGroup.add(bridge)
+  aviatorGroup.visible=false
+  headAnchor.add(stache,chinBeard,soulPatch,aviatorGroup)
   group.add(headAnchor)
 
   const p={
-    scale:1.01,width:.99,style:0,glasses:true,pack:false,
-    coat:0x1b222f,skin:0xd9a17f,hair:0x1a1412,pants:0x1d2330,
+    scale:1.01,width:.99,style:0,wardrobeStyle:0,glasses:true,pack:false,
+    coat:0x1b222f,upperArm:0x1b222f,forearm:0x1b222f,
+    skin:0xd9a17f,handColor:null,hair:0x1a1412,pants:0x1d2330,
     shoes:0x17181f,accent:0x111620,bag:0x1c222e,look:1.2
+  }
+  const wardrobeProxy={...p}
+  let currentOutfit=TONY_OUTFITS[0]
+  let lastPoseArgs={}
+
+  const accessoryMap={
+    sabbathGraphic:[sabbathGroup],
+    openBlazer:[openBlazerGroup],
+    henleyPlacket:[henleyGroup],
+    workshopBelt:[beltGroup],
+    parkaTrim:[parkaGroup],
+    tacticalRig:[tacticalGroup],
+    shortSleeves:shortSleeveProps,
+    rolledCuffs:rolledCuffProps,
+    mk7Bracelets:mk7BraceletProps,
+    mk42Implants:mk42ImplantProps,
+    diyGauntlet:diyGauntletProps
+  }
+
+  function applyOutfit(idOrIndex){
+    const o=resolveTonyOutfit(idOrIndex)
+    currentOutfit=o
+    p.style=o.hairStyle??0
+    p.wardrobeStyle=o.wardrobeStyle??0
+    p.glasses=!!o.glasses
+    p.look=o.look??1.2
+    p.coat=o.coat
+    p.upperArm=o.upperArm??o.coat
+    p.forearm=o.forearm??o.coat
+    p.pants=o.pants
+    p.shoes=o.shoes
+    p.accent=o.accent
+    p.bag=o.bag??o.accent
+    p.skin=o.skin??0xd9a17f
+    p.handColor=o.handColor??null
+    p.hair=o.hair??0x1a1412
+
+    // Arc Reactor style (circle vs Avengers 1 triangle)
+    const showArc=o.arcVisible!==false
+    circleArc.visible=showArc&&o.arcShape!=='triangle'
+    triangleArc.visible=showArc&&o.arcShape==='triangle'
+    const arcScale=o.arcScale??1
+    circleArc.scale.setScalar(arcScale)
+    triangleArc.scale.setScalar(arcScale)
+    arcCoreMat.color.setHex(o.arcColor??0x84f3ff)
+
+    // Tinted aviator overlay
+    aviatorGroup.visible=!!o.glassesTint
+    if(o.glassesTint){
+      aviatorLensMat.color.setHex(o.glassesLens??0x9c5520)
+      aviatorRimMat.color.setHex(o.glassesRim??0x3c2d22)
+    }
+
+    // Toggle sculpted outfit accessories
+    const activeSet=new Set(o.accessories||[])
+    for(const [key,list] of Object.entries(accessoryMap)){
+      const on=activeSet.has(key)
+      for(const item of list)item.visible=on
+    }
+    return currentOutfit
   }
 
   const root=new T.Matrix4(),trunk=new T.Matrix4(),head=new T.Matrix4(),ankle=new T.Matrix4()
@@ -151,8 +539,10 @@ export function createTonyNpc(parent){
   }
 
   function pose({phase=0,weight=0,run=0,time=0,bodyYaw=PI,lookYaw=0,lookPitch=0,turnRate=0,callArm=0}={}){
+    lastPoseArgs={phase,weight,run,time,bodyYaw,lookYaw,lookPitch,turnRate,callArm}
     for(const m of meshes)m.count=0
-    const {coat,skin,hair,pants,width}=p
+    const {coat,upperArm,forearm,skin,handColor,hair,pants,width}=p
+    const handTint=handColor??skin
     const stride=1.38+1.15*run
     const stepAngle=TAU*phase
     const wave=sin(stepAngle+.18)*weight
@@ -179,19 +569,22 @@ export function createTonyNpc(parent){
       draw(heads,head,skin,0,0,0,.99,1)
       fitted.style(styles,p,p.accent)
       draw(styles,head,hair,0,0,0,.99,1)
-      fitted.style(detail,p,p.accent,p.bag,pants)
+      wardrobeProxy.style=p.wardrobeStyle
+      wardrobeProxy.glasses=p.glasses
+      wardrobeProxy.look=p.look
+      fitted.style(detail,wardrobeProxy,p.accent,p.bag,pants)
       draw(detail,trunk,coat,0,0,0,width,1,1)
     }else{
       draw(soft,trunk,skin,0,.526,.015,.142,.163,.136)
       draw(heads,head,skin,0,0,0)
       draw(styles,head,hair,0,0,0)
       draw(soft,head,skin,0,-.028,.105,.035,.064,.048,.29)
-      draw(detail,trunk,p.accent,0,.31,.126,.11,.24,.016)
-      draw(detail,head,0x1d222c,0,.011,.115,.149,.01,.011)
-      for(const s of dirs){
-        draw(soft,head,skin,s*.092,-.008,0,.044,.063,.039)
-        draw(soft,head,0x1a2230,s*.041,.006,.104,.082,.052,.027,0,s*.245)
+      if(p.wardrobeStyle===0)draw(detail,trunk,p.accent,0,.31,.126,.11,.24,.016)
+      if(p.glasses){
+        draw(detail,head,0x1d222c,0,.011,.115,.149,.01,.011)
+        for(const s of dirs)draw(soft,head,currentOutfit.glassesLens??0x1a2230,s*.041,.006,.104,.082,.052,.027,0,s*.245)
       }
+      for(const s of dirs)draw(soft,head,skin,s*.092,-.008,0,.044,.063,.039)
     }
 
     arcAnchor.matrix.copy(trunk)
@@ -200,7 +593,8 @@ export function createTonyNpc(parent){
     headAnchor.matrixWorldNeedsUpdate=true
 
     const stance=.514-.279*run
-    for(const s of dirs){
+    for(let idx=0;idx<dirs.length;idx++){
+      const s=dirs[idx]
       const step=(phase+(s>0?.5:0))%1
       const swing=max(0,(step-stance)/(1-stance))
       const lift=sin(PI*swing)
@@ -244,15 +638,19 @@ export function createTonyNpc(parent){
       const handX=wristX+.057*sin(cross),handY=wristY-.057*cos(cross)*cos(lower)
       const handZ=wristZ-.057*cos(cross)*sin(lower)
       if(fitted){
-        draw(arms,trunk,coat,(shoulder+elbowX)*.5,(.414+elbowY)*.5,elbowZ*.5,1,1,1,angle,0,spread)
-        draw(arms,trunk,coat,(elbowX+wristX)*.5,(elbowY+wristY)*.5,(elbowZ+wristZ)*.5,.82,.84,.83,lower,0,cross)
+        draw(arms,trunk,upperArm,(shoulder+elbowX)*.5,(.414+elbowY)*.5,elbowZ*.5,1,1,1,angle,0,spread)
+        draw(arms,trunk,forearm,(elbowX+wristX)*.5,(elbowY+wristY)*.5,(elbowZ+wristZ)*.5,.82,.84,.83,lower,0,cross)
         fitted.style(soft,p,pants)
-        draw(soft,trunk,skin,handX,handY,handZ,1,1-.18*run*weight,1,lower+.071,0,cross)
+        draw(soft,trunk,handTint,handX,handY,handZ,1,1-.18*run*weight,1,lower+.071,0,cross)
       }else{
-        draw(arms,trunk,coat,(shoulder+elbowX)*.5,(.414+elbowY)*.5,elbowZ*.5,.137,.324,.14,angle,0,spread)
-        draw(arms,trunk,coat,(elbowX+wristX)*.5,(elbowY+wristY)*.5,(elbowZ+wristZ)*.5,.105,.268,.108,lower,0,cross)
-        draw(soft,trunk,skin,handX,handY,handZ,.081,.14-.035*run*weight,.097,lower+.071,0,cross)
+        draw(arms,trunk,upperArm,(shoulder+elbowX)*.5,(.414+elbowY)*.5,elbowZ*.5,.137,.324,.14,angle,0,spread)
+        draw(arms,trunk,forearm,(elbowX+wristX)*.5,(elbowY+wristY)*.5,(elbowZ+wristZ)*.5,.105,.268,.108,lower,0,cross)
+        draw(soft,trunk,handTint,handX,handY,handZ,.081,.14-.035*run*weight,.097,lower+.071,0,cross)
       }
+      joint(upperAnchors[idx].matrix,trunk,elbowX,elbowY,elbowZ,angle,0,spread)
+      upperAnchors[idx].matrixWorldNeedsUpdate=true
+      joint(wristAnchors[idx].matrix,trunk,wristX,wristY,wristZ,lower,0,cross)
+      wristAnchors[idx].matrixWorldNeedsUpdate=true
     }
 
     for(const m of meshes){
@@ -265,11 +663,22 @@ export function createTonyNpc(parent){
     }
   }
 
+  function setOutfit(idOrIndex){
+    const next=applyOutfit(idOrIndex)
+    pose(lastPoseArgs)
+    return next
+  }
+
+  applyOutfit(initialOutfitId??loadTonyOutfitId())
   pose()
-  return {group,pose,fitted:!!fitted}
+  return {
+    group,pose,setOutfit,
+    get outfit(){return currentOutfit},
+    fitted:!!fitted
+  }
 }
 
-export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environment,onEnter,onEquip,onLaunch,onExit,sound}){
+export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environment,onEnter,onEquip,onLaunch,onExit,onOutfitChange,sound}){
   const scene=new T.Scene()
   scene.background=new T.Color(0x070d16)
   scene.fog=new T.FogExp2(0x070d16,.021)
@@ -332,11 +741,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   holoRing.position.y=1.98;holoRing.rotation.x=PI*.35;consoleGroup.add(holoRing)
   room.add(consoleGroup)
 
-  // Three browsable 13-bay wings cover all 37 armors cleanly (13 + 13 + 11).
+  // Three browsable 13-bay wings cover all 38 armors cleanly (13 + 13 + 12).
   const wingTitles=[
     'Wing I · Classic AEGIS (01–13)',
     'Wing II · Tactical & Flight (14–26)',
-    'Wing III · Stark & Marvel Rivals (27–37)'
+    'Wing III · Stark & Model 51 (27–38)'
   ]
   const bayCount=13
   const bays=[]
@@ -468,7 +877,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   let active=false,wing=2,px=0,pz=5.8,yaw=0,pitch=-.08
   let walkPhase=0,walkWeight=0,runBlend=0,hallTime=0,bodyOffsetYaw=0,turnRate=0
   let selectedSuit=0,wearingSuit=false,suitUpTimer=0,latchStep=0
-  let nearBay=null,nearConsole=false,toast='',toastTimer=0
+  let nearBay=null,nearConsole=false,toast='',toastTimer=0,outfitPreviewTimer=0
   let lastMouseX=null,lastMouseY=null,edgePanX=0
   let savedHeroParent=null,fallbackRig=null
 
@@ -579,12 +988,47 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     }
   }
 
+  function syncOutfitTabs(){
+    if(typeof document==='undefined')return
+    const cur=tony.outfit.id
+    for(const btn of document.querySelectorAll('[data-tony-outfit]')){
+      btn.setAttribute('aria-pressed',String(btn.dataset.tonyOutfit===cur))
+    }
+  }
+
+  function setOutfit(idOrIndex,{silent=false,preview=true,persist=true}={}){
+    const chosen=tony.setOutfit(idOrIndex)
+    if(persist)saveTonyOutfitId(chosen.id)
+    if(wearingSuit&&preview){
+      wearingSuit=false
+      suitUpTimer=0
+      gantryRingA.visible=gantryRingB.visible=false
+      syncPlayerArmor()
+    }
+    if(preview&&active){
+      outfitPreviewTimer=3.8
+    }
+    syncOutfitTabs()
+    onOutfitChange?.(chosen)
+    if(!silent){
+      announce(`Tony Outfit · ${chosen.name} (${chosen.era})`,2.2)
+      sound?.click?.()
+      syncPrompt()
+    }
+    return chosen
+  }
+
+  function cycleOutfit(delta=1){
+    const next=cycleTonyOutfit(tony.outfit.id,delta)
+    return setOutfit(next.id)
+  }
+
   function syncStatus(){
     if(typeof document==='undefined')return
     const statusEl=document.getElementById('hallStatus')
     if(!statusEl)return
     const s=suits[selectedSuit]||suits[0]
-    const base=`Equipped: ${String(selectedSuit+1).padStart(2,'0')}/${suits.length} ${s.title} · ${wingTitles[wing]||('Wing '+(wing+1))}`
+    const base=`Equipped: ${String(selectedSuit+1).padStart(2,'0')}/${suits.length} ${s.title} · Tony: ${tony.outfit.shortName} · ${wingTitles[wing]||('Wing '+(wing+1))}`
     statusEl.textContent=toastTimer>0&&toast?`${toast}   —   ${base}`:base
   }
 
@@ -598,11 +1042,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       consoleUi.hidden=false
     }else if(nearBay&&nearBay.suitIdx>=0){
       const s=suits[nearBay.suitIdx]
-      prompt.textContent=`[E] Suit up in ${s.title} (${s.spec})  ·  ← / → Browse ${suits.length} armors  ·  [Tab] Switch Wing`+(wearingSuit?'  ·  [X] Step out':'')
+      prompt.textContent=`[E] Suit up in ${s.title} (${s.spec})  ·  ← / → Browse ${suits.length} armors  ·  [Tab] Switch Wing  ·  [C] Tony Outfit`+(wearingSuit?'  ·  [X] Step out':'')
       consoleUi.hidden=true
     }else{
-      prompt.textContent=(wearingSuit?`${suits[selectedSuit].title} active`:'Tony Stark')+
-        ' · Walk with WASD, Shift to sprint, move mouse to look · [Tab] Switch Wing'+(wearingSuit?' · [X] Step out':'')
+      prompt.textContent=(wearingSuit?`${suits[selectedSuit].title} active`:`Tony Stark (${tony.outfit.name})`)+
+        ' · Walk with WASD, Shift to sprint, move mouse to look · [C] Outfit · [Tab] Wing'+(wearingSuit?' · [X] Step out':'')
       consoleUi.hidden=true
     }
     syncStatus()
@@ -613,14 +1057,16 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(hero?.root?.parent&&hero.root.parent!==scene)savedHeroParent=hero.root.parent
     selectedSuit=(currentSuit+suits.length)%suits.length
     wearingSuit=false
-    suitUpTimer=0
+    suitUpTimer=0;outfitPreviewTimer=0
     px=0;pz=5.8;yaw=0;pitch=-.08
     walkPhase=0;walkWeight=0;runBlend=0;bodyOffsetYaw=0;turnRate=0
     lastMouseX=lastMouseY=null;edgePanX=0
     keys.clear()
+    tony.setOutfit(loadTonyOutfitId())
     syncPlayerArmor()
     tony.pose({phase:0,weight:0,run:0,time:hallTime,bodyYaw:PI})
     populateWing(Math.floor(selectedSuit/bayCount))
+    syncOutfitTabs()
     onEnter?.()
     if(typeof document!=='undefined')document.body.dataset.mode='hall'
     announce(`Welcome to the Hall of Armor · ${suits.length} bays online`,2.0)
@@ -652,7 +1098,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(e.repeat)return
     if(k==='Escape'){exit();return}
     if(k==='Tab'){setWing(wing+1);return}
-    if(k==='KeyX'&&wearingSuit){stepOutOfArmor();return}
+    if(k==='KeyC'){if(e.ctrlKey)e.preventDefault();cycleOutfit(e.ctrlKey?-1:1);return}
+    if((k==='KeyX'||e.key==='<'||(k==='IntlBackslash'&&!e.shiftKey&&e.key!=='>'))&&wearingSuit){stepOutOfArmor();return}
     if((k==='KeyE'||k==='Enter')&&nearBay&&nearBay.suitIdx>=0){
       triggerSuitUp(nearBay.suitIdx)
       return
@@ -674,8 +1121,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       syncPrompt()
       return
     }
-    if(nearConsole&&/^Digit[1-7]$/.test(k)){
-      const modes=['start','patrol','arena','invasion','course','pier','boss']
+    if(nearConsole&&/^Digit[1-8]$/.test(k)){
+      const modes=['start','patrol','arena','invasion','course','pier','boss','grandPrix']
       const m=modes[Number(k.slice(-1))-1]
       if(m){
         active=false;keys.clear();lastMouseX=lastMouseY=null;edgePanX=0
@@ -756,6 +1203,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     const len=Math.hypot(fwd,str)
     let moveSpeed=0
     if(len>0){
+      outfitPreviewTimer=0
       const nf=fwd/len,ns=str/len
       const sy=sin(yaw),cy=cos(yaw)
       px+=(-sy*nf+cy*ns)*speed*dt
@@ -770,8 +1218,10 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       turnRate=dt>1e-4?stepTurn/dt:0
       bodyOffsetYaw=Math.atan2(sin(bodyOffsetYaw+stepTurn),cos(bodyOffsetYaw+stepTurn))
     }else{
-      const diff=Math.atan2(sin(-bodyOffsetYaw),cos(-bodyOffsetYaw))
-      bodyOffsetYaw+=diff*(1-Math.exp(-dt*7))
+      if(outfitPreviewTimer>0)outfitPreviewTimer=max(0,outfitPreviewTimer-dt)
+      const targetOffset=outfitPreviewTimer>0&&!wearingSuit?PI-.22:0
+      const diff=Math.atan2(sin(targetOffset-bodyOffsetYaw),cos(targetOffset-bodyOffsetYaw))
+      bodyOffsetYaw+=diff*(1-Math.exp(-dt*7.5))
       turnRate*=Math.exp(-dt*10)
     }
 
@@ -870,15 +1320,16 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   }
 
   return {
-    enter,exit,update,dispose,setWing,triggerSuitUp,stepOutOfArmor,
+    enter,exit,update,dispose,setWing,setOutfit,cycleOutfit,triggerSuitUp,stepOutOfArmor,
     get active(){return active},
     get wing(){return wing},
     get selectedSuit(){return selectedSuit},
     get wearingSuit(){return wearingSuit},
+    get outfit(){return tony.outfit},
     stats:()=>({
       active,wing,selectedSuit,wearingSuit,walkPhase,walkWeight,
       armorStride:wearingSuit&&hero?hero.stridePhase:walkPhase,
-      tonyNpc:tony.fitted,yaw,pitch,
+      tonyNpc:tony.fitted,yaw,pitch,outfit:tony.outfit.id,
       bays:bays.filter(b=>b.bay.visible).map(b=>b.suitIdx)
     })
   }

@@ -167,6 +167,16 @@ export function effects(scene,hero){
   s.width=(laser?.234:.313)*diameter
   flash(a,signature??(laser?0xff6222:0x44e7ff),laser?.5:.8,.075)
  }
+ function beam(a,b,color=0x4ceeff,width=1.4,dur=.28){
+  let s=lines[li++%lines.length]
+  s.a.copy(a);s.b.copy(b);s.life=s.max=dur
+  const u=s.mesh.material.uniforms
+  u.ink.value.set(color)
+  u.drive.value.set(2.8/wind,.95+.25*rate,.18)
+  s.width=Math.max(.18,width*.32)*diameter
+  flash(a,color,Math.max(1.1,width*1.1),.16)
+  flash(b,color,Math.max(1.3,width*1.3),.2)
+ }
  function shatter(p,d) {
    // Impact ribbons are outside the body silhouette. The flash expires
    // before the follow camera reaches the opening, even at full boost.
@@ -348,5 +358,5 @@ export function effects(scene,hero){
  function quality(level){
    detail=level==='low'?0:level==='medium'?.49:level==='high'?.77:1
  }
- return {pressure:pressure.strip,wash,shot,laserTo,hit,scuff,shatter,wave,update,clear,flash,tint,quality,get detail(){return detail}}
+ return {pressure:pressure.strip,wash,shot,beam,laserTo,hit,scuff,shatter,wave,update,clear,flash,tint,quality,get detail(){return detail}}
 }

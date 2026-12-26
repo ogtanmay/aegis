@@ -11,15 +11,46 @@ export function enabled19(key) {
   return files.has(key) && params.get('pilot') !== '0' && params.get(key) !== '0'
     && !(key === 'rig23' && params.get('wardrobe') === '0')
     && !(key === 'street' && params.get('astoria') === '0')
-    && !!(embedded ? embedded[key] : fs?.existsSync(path(key)))
+    && !!(typeof embedded === 'string' ? true : embedded ? embedded[key] : fs?.existsSync(path(key)))
 }
 function decode64(s){
   return Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 }
-// Decompress offline HTML assets once, in parallel with renderer setup.
-// The rig and city can then synchronously reuse cached geometry every frame.
+// Decompress offline HTML assets or fetch the immutable binary model pack once,
+// in parallel with renderer setup. The rig and city synchronously reuse cached geometry.
 export async function prepare19(){
   if(!embedded)return
+  if(typeof embedded==='string'){
+    let buf,manifest,dataOffset
+    const pre=globalThis.__AEGIS_GLB_PACK__
+    if(pre&&pre.buf&&pre.glbs){
+      buf=pre.buf
+      for(const [key,offset,byteLength] of pre.glbs){
+        if(enabled19(key)&&!loaded.has(key)){
+          const slice=offset%4===0?new Uint8Array(buf,offset,byteLength):new Uint8Array(buf.slice(offset,offset+byteLength))
+          loaded.set(key,parse19(slice))
+        }
+      }
+      globalThis.__AEGIS_GLB_PACK__=null
+      return
+    }
+    const res=await fetch(embedded)
+    if(!res.ok)throw Error('Model pack load failed: '+res.status)
+    buf=await res.arrayBuffer()
+    const view=new DataView(buf)
+    const headerLen=view.getUint32(0,true)
+    manifest=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,headerLen)))
+    dataOffset=4+headerLen
+    for(const entry of manifest){
+      const [key,byteLength,kind,pad=0]=entry
+      if((!kind||kind==='glb')&&enabled19(key)&&!loaded.has(key)){
+        const slice=dataOffset%4===0?new Uint8Array(buf,dataOffset,byteLength):new Uint8Array(buf.slice(dataOffset,dataOffset+byteLength))
+        loaded.set(key,parse19(slice))
+      }
+      dataOffset+=byteLength+pad
+    }
+    return
+  }
   await Promise.all(Object.keys(embedded).map(async key=>{
     if(!enabled19(key)||!embedded[key].startsWith('gz:')||loaded.has(key))return
     const input=new Blob([decode64(embedded[key].slice(3))]).stream()
@@ -30,6 +61,7 @@ export async function prepare19(){
 export function model19(key) {
   if (!enabled19(key)) return []
   if (!loaded.has(key)) {
+    if (typeof embedded === 'string') return []
     const bytes = embedded ? decode64(embedded[key]) : fs.readFileSync(path(key))
     loaded.set(key, parse19(bytes))
   }

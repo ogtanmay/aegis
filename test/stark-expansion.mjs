@@ -17,11 +17,13 @@ import {createJarvisVoice} from '../src/jarvis-voice.js'
 
 await prepare19()
 
-// 1. 37-suit roster & hardware rigs (including Marvel Rivals Iron Man)
-assert.equal(suits.length,37)
-assert.equal(finishes.length,37)
-assert.equal(suits[36].title,'Marvel Rivals')
+// 1. 38-suit roster & hardware rigs (including Marvel Rivals Iron Man and Mark 42)
+assert.equal(suits.length,38)
+assert.equal(finishes.length,38)
+assert.equal(suits[36].title,'Model 51')
 assert.equal(suits[36].rivals,true)
+assert.equal(suits[37].title,'Mark 42')
+assert.equal(suits[37].nano,true)
 
 const hero=createHero(new Scene())
 // Hulkbuster (32)
@@ -58,13 +60,13 @@ assert(centBlade&&centBlade.visible,'Silver Centurion energizer blade should dep
 const turret=hero.root.getObjectByName('Silver Centurion shoulder gatling')
 assert(turret,'Silver Centurion shoulder gatling missing')
 
-// Marvel Rivals Iron Man (36): diamond Arc Reactor, flaring Armor Overdrive dorsal wings, missile pods, forearm Nano emitters
+// Model 51 (36): diamond Arc Reactor, flaring Armor Overdrive dorsal wings, missile pods, forearm Nano emitters
 hero.setSuit(36)
 hero.update(1/60,{time:1,suit:36,action:'idle',fly:1,rivalsOverdrive:1,rivalsMissile:1})
-assert(hero.root.getObjectByName('Marvel Rivals diamond reactor'),'Marvel Rivals diamond reactor missing')
-assert(hero.root.getObjectByName('Marvel Rivals overdrive wing 1'),'Marvel Rivals overdrive wing missing')
-assert(hero.root.getObjectByName('Marvel Rivals missile pod 1'),'Marvel Rivals missile pod missing')
-assert(hero.root.getObjectByName('Marvel Rivals nano emitter 1'),'Marvel Rivals nano emitter missing')
+assert(hero.root.getObjectByName('Model 51 diamond reactor'),'Model 51 diamond reactor missing')
+assert(hero.root.getObjectByName('Model 51 overdrive wing 1'),'Model 51 overdrive wing missing')
+assert(hero.root.getObjectByName('Model 51 missile pod 1'),'Model 51 missile pod missing')
+assert(hero.root.getObjectByName('Model 51 nano emitter 1'),'Model 51 nano emitter missing')
 
 // Cleanup when switching back to Titan (0)
 hero.setSuit(0)
@@ -72,7 +74,7 @@ hero.update(1/60,{time:2,suit:0,action:'idle'})
 assert.equal(hero.root.getObjectByName('Hulkbuster exo-yoke'),undefined)
 assert.equal(hero.root.getObjectByName('Rescue drone array'),undefined)
 assert.equal(hero.root.getObjectByName('Silver Centurion shoulder gatling'),undefined)
-assert.equal(hero.root.getObjectByName('Marvel Rivals diamond reactor'),undefined)
+assert.equal(hero.root.getObjectByName('Model 51 diamond reactor'),undefined)
 
 // 2. Hangar 37-suit portrait & landscape layout + baked statue export
 const gradient=()=>({addColorStop(){}})
@@ -90,7 +92,7 @@ bay.update(landscapeCam,1.1,0,1/60)
 bay.overview(false)
 bay.update(portraitCam,1.2,0,1/60)
 delete globalThis.document;delete globalThis.innerWidth;delete globalThis.innerHeight
-for(let i=0;i<37;i++){
+for(let i=0;i<38;i++){
   const st=bay.statue(i)
   assert(st,'hangar.statue('+i+') should return a cloned 3D mannequin')
 }
@@ -112,9 +114,10 @@ const hall=createHall({
 hall.enter(32)
 assert.equal(hall.active,true)
 assert.equal(hall.stats().tonyNpc,true,'Tony Stark should be built from the in-game people21 streetKit NPC sculpts')
-assert.equal(hall.wing,2,'entering with suit 32 (Hulkbuster) should open Wing III (suits 27-37)')
-assert.equal(hall.stats().bays.length,11)
+assert.equal(hall.wing,2,'entering with suit 32 (Hulkbuster) should open Wing III (suits 27-38)')
+assert.equal(hall.stats().bays.length,12)
 assert.equal(hall.stats().bays[6],32)
+assert.equal(hall.stats().bays[11],37)
 
 // Free mouse-move look without mousedown or pointerLockElement
 const yawBefore=hall.stats().yaw,pitchBefore=hall.stats().pitch
@@ -215,13 +218,16 @@ const rivalsSys=createRivalsSystem({
   damageArea:()=>{areaHits++},
   getHostiles:()=>[{pos:[0,2,-18]}]
 })
-// Verify strict Marvel Rivals skill exclusivity (non-Rivals AEGIS keys are blocked)
-for(const blocked of ['Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','KeyY','KeyX','KeyT','KeyI','KeyJ','KeyK']){
+// Verify Marvel Rivals skill set while keeping melee (J), guard (K), and Nano Shield (9) unlocked
+for(const blocked of ['Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit0','KeyY','KeyX','KeyT','KeyI']){
   assert.equal(rivalsSys.allowsKey(blocked),false,`${blocked} must be blocked on Marvel Rivals Iron Man`)
   assert(RIVALS_BLOCKED_KEYS.has(blocked))
 }
 assert.equal(rivalsSys.allowsKey('Digit1'),true)
 assert.equal(rivalsSys.allowsKey('Digit2'),true)
+assert.equal(rivalsSys.allowsKey('Digit9'),true)
+assert.equal(rivalsSys.allowsKey('KeyJ'),true)
+assert.equal(rivalsSys.allowsKey('KeyK'),true)
 assert.equal(rivalsSys.allowsKey('KeyE'),true)
 assert.equal(rivalsSys.allowsKey('KeyQ'),true)
 // Micro-Missile Barrage is strictly gated to Hyper-Velocity or Armor Overdrive
@@ -400,7 +406,7 @@ assert(!mainSrc.includes('setStealthVisual'),'main.js must not recompile materia
 assert.match(mainSrc,/k==='F3'[\s\S]*?visor\.toggleThird\(kit\)/,'F3 should toggle the third-person F.R.I.D.A.Y./J.A.R.V.I.S. tactical HUD')
 
 const soundSrc=await readFile(new URL('../src/sound.js',import.meta.url),'utf8')
-assert.match(soundSrc,/voice\(1\.24,\s*'arc',\s*20.*Marvel Rivals/,'sound.js should define the 37th Marvel Rivals voice synthesizer profile')
+assert.match(soundSrc,/voice\(1\.24,\s*'arc',\s*20.*Model 51/,'sound.js should define the 37th Model 51 voice synthesizer profile')
 const srcFiles=(await readdir(new URL('../src/',import.meta.url))).filter(f=>f.endsWith('.js'))
 for(const f of srcFiles){
   const code=await readFile(new URL('../src/'+f,import.meta.url),'utf8')

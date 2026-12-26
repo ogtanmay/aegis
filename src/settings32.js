@@ -2,12 +2,12 @@ import {padGuide32} from './gamepad32.js'
 const key='aegis.settings.32'
 const levels=['low','medium','high','ultra']
 const presetValues={
- low:   [60,0,0,0,0,false,false],
- medium:[75,1,0,1,1,false,true],
- high:  [90,2,2,1,2,true,true],
- ultra: [100,3,4,2,2,true,true]
+ low:   [60,0,0,0,0,false,false,false,'cinematic'],
+ medium:[75,1,0,1,1,false,true,true,'cinematic'],
+ high:  [90,2,2,1,2,true,true,true,'cinematic'],
+ ultra: [100,3,4,2,2,true,true,true,'cinematic']
 }
-const fields=['resolution','shadows','aa','reflections','clouds','occlusion','bloom']
+const fields=['resolution','shadows','aa','reflections','clouds','occlusion','bloom','volumetric','grading']
 function defaults(preset){
  return {preset,...Object.fromEntries(fields.map((n,i)=>[n,presetValues[preset][i]]))}
 }
@@ -24,7 +24,8 @@ const selectOptions={
  shadows:[[3,'Ultra'],[2,'High'],[1,'Low'],[0,'Off']],
  aa:[[4,'4× MSAA'],[2,'2× MSAA'],[0,'Off']],
  reflections:[[2,'Full'],[1,'Reduced'],[0,'Sky only']],
- clouds:[[2,'Full'],[1,'Reduced'],[0,'Off']]
+ clouds:[[2,'Full'],[1,'Reduced'],[0,'Off']],
+ grading:[['cinematic','Cinematic'],['teal_orange','Teal & Gold'],['vivid','Heroic Vivid'],['neutral','Balanced']]
 }
 export function readOptions(){
  const s=fresh()
@@ -70,8 +71,9 @@ export function makeOptions({model,sound,graphics,muted,meter,before}){
     <div class="s-pairs">
      ${select('resolution','Render scale')}${select('shadows','Shadows')}
      ${select('aa','Anti-aliasing')}${select('reflections','Reflections')}
-     ${select('clouds','Cloud detail')}${check('occlusion','Contact shadows')}
-     ${check('bloom','Bloom')}${check('meter','FPS counter')}
+     ${select('clouds','Cloud detail')}${select('grading','Color grading')}
+     ${check('occlusion','Contact shadows')}${check('bloom','Bloom')}
+     ${check('volumetric','Volumetric light')}${check('meter','FPS counter')}
     </div>
     ${check('adaptive','Adaptive resolution','Lower render scale during sustained frame drops.')}
   </section>
@@ -166,7 +168,7 @@ export function makeOptions({model,sound,graphics,muted,meter,before}){
  dlg.addEventListener('input',e=>{
    const el=e.target,id=el.id.slice(4)
    if(!Object.hasOwn(model[tab],id))return
-   const val=el.type==='checkbox'?el.checked:el.type==='range'?+el.value/100:+el.value
+   const val=el.type==='checkbox'?el.checked:el.type==='range'?+el.value/100:typeof model[tab][id]==='string'?el.value:+el.value
    model[tab][id]=val
    if(tab==='audio')applyAudio()
    if(tab==='video')applyVideo()

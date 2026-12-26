@@ -12,9 +12,10 @@ const V=T.Vector3,clamp=T.MathUtils.clamp
 //        +36% damage, deploying sculpted Chronovium dorsal nanotech X-wings & wrist accelerators, +2.4s per KO)
 //   - F / 2: Micro-Missile Barrage (8s CD: 10 homing micro-missiles ONLY usable during Hyper-Velocity or Armor Overdrive)
 //   - Q / Enter: Invincible Pulse Cannon ("MAXIMUM PULSE!" Ultimate plasma singularity + dispersive wake + 26m detonation)
+//   - J / K / 9: Melee combo (J), Guard & perfect parry (K), and Chronovium Nanoshield (9)
 export const RIVALS_BLOCKED_KEYS=new Set([
-  'Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0',
-  'KeyY','KeyX','KeyT','KeyI','KeyJ','KeyK'
+  'Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit0',
+  'KeyX','KeyI'
 ])
 
 function makeChronoviumBoltMaterial(hex,coreMix=.55){
@@ -483,8 +484,26 @@ export function createRivalsSystem({
     pulseWakes.commit(clock,fx?.detail??1)
   }
 
+  function onChronoBlade(pos,vel,heading){
+    const od=overdriveTime>0
+    if(vel&&heading){
+      vel.addScaledVector(heading,od?16:10.5)
+    }
+    const slashCenter=pos.clone().addScaledVector(heading,2.8)
+    slashCenter.y+=1.2
+    const hits=damageArea(slashCenter,od?6.2:4.6,od?118:82,heading,'sweep',false)
+    if(od){
+      fx?.wave?.(slashCenter,7.5)
+      fx?.flash?.(slashCenter,0x64f8ff,2.6,.14)
+    }else{
+      fx?.flash?.(slashCenter,0x5cecff,1.8,.1)
+    }
+    ultCharge=clamp(ultCharge+(hits>0?6.0:2.5),0,100)
+    return hits
+  }
+
   return {
-    reset,update,onKill,absorbDamage,
+    reset,update,onKill,absorbDamage,onChronoBlade,
     triggerOverdrive,triggerMicroMissiles,triggerUltimate,manualReload,fireRepulsor,
     allowsKey:code=>!RIVALS_BLOCKED_KEYS.has(code),
     get ammo(){return Math.ceil(ammo)},

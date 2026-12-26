@@ -13,11 +13,10 @@ export function createAtmosphereAndUnibeam(scene,{
   aeroFx.visible=false
   scene.add(aeroFx)
 
-  // Open flared aerodynamic vapor collar aligned along local +Z (flight direction is -Z after lookAt,
-  // so local -Z points forward along velocity and +Z trails aft behind the shoulders).
-  const machGeo=new T.CylinderGeometry(.42,1.95,2.7,36,12,true)
+  // Subtle, whisper-thin transonic compression shimmer (kept light so it never blocks or clutters the pilot).
+  const machGeo=new T.CylinderGeometry(.32,1.15,1.45,32,8,true)
   machGeo.rotateX(Math.PI/2)
-  machGeo.translate(0,0,.55)
+  machGeo.translate(0,0,.68)
   const machUniforms={clock:{value:0},strength:{value:0}}
   const machMat=new T.ShaderMaterial({
     name:'Prandtl-Glauert Mach vapor',
@@ -30,8 +29,8 @@ export function createAtmosphereAndUnibeam(scene,{
       void main(){
         vUv=uv;
         float axial=uv.y;
-        float flutter=.035*sin(uv.x*37.699+clock*34.)*axial;
-        vec3 displaced=position+normal*flutter*(.4+.6*strength);
+        float flutter=.014*sin(uv.x*25.132+clock*26.)*axial;
+        vec3 displaced=position+normal*flutter*(.3+.7*strength);
         vec4 mv=modelViewMatrix*vec4(displaced,1.);
         vec3 n=normalize(normalMatrix*normal);
         vFacing=abs(dot(n,normalize(-mv.xyz)));
@@ -42,17 +41,14 @@ export function createAtmosphereAndUnibeam(scene,{
       varying float vFacing;
       uniform float clock,strength;
       void main(){
-        // Soft bell-curve envelope along axis: zero hard front/back rim cutoffs!
         float u=vUv.y;
-        float bell=exp(-pow((u-.44)*3.6,2.))*smoothstep(0.,.18,u)*(1.-smoothstep(.78,1.,u));
-        float secondWave=exp(-pow((u-.72)*7.5,2.))*.42*smoothstep(.5,1.,u);
-        // Grazing-angle Fresnel fade so looking straight down the flight axis never blocks the pilot
-        float fresnel=pow(1.-clamp(vFacing,0.,1.),1.55)*smoothstep(.02,.24,vFacing+.12);
+        float bell=exp(-pow((u-.52)*4.4,2.))*smoothstep(.08,.28,u)*(1.-smoothstep(.76,1.,u));
+        float fresnel=pow(1.-clamp(vFacing,0.,1.),2.2)*smoothstep(.04,.3,vFacing+.08);
         float angle=vUv.x*6.2831853;
-        float streaks=.68+.32*sin(angle*9.+clock*22.+sin(angle*4.-clock*15.)*1.7);
-        float density=(bell+secondWave)*fresnel*streaks*strength;
-        vec3 vapor=mix(vec3(.62,.88,1.),vec3(1.),clamp(bell*.75,0.,1.));
-        gl_FragColor=vec4(vapor,clamp(density*.62,0.,.68));
+        float streaks=.78+.22*sin(angle*6.+clock*16.);
+        float density=bell*fresnel*streaks*strength;
+        vec3 vapor=mix(vec3(.74,.92,1.),vec3(1.),clamp(bell*.6,0.,1.));
+        gl_FragColor=vec4(vapor,clamp(density*.16,0.,.14));
       }`
   })
   const machCone=new T.Mesh(machGeo,machMat)
@@ -129,12 +125,21 @@ export function createAtmosphereAndUnibeam(scene,{
     if(iceLevel<.35)iceStalled=false
   }
 
+  function addIce(amount=.22,forgeIceShield=false){
+    const scale=forgeIceShield?.32:1
+    iceLevel=clamp(iceLevel+amount*scale,0,1)
+    if(iceLevel>.45&&!warnedIce){
+      warnedIce=true
+      notify?.('CRYO BUILDUP   /   Hold [1] Unibeam to thaw!',1.5)
+    }
+  }
+
   function update({
     dt,time,kit,suit,pos,vel,flying,heading,
-    holdingKey1,power,drainPower,cutFlight
+    holdingKey1,power,drainPower,cutFlight,forgeIceShield=false
   }){
     // --- A. High-Altitude Icing ---
-    const resistant=isIceResistant(kit,suit)
+    const resistant=forgeIceShield||isIceResistant(kit,suit)
     if(flying&&pos.y>250&&!resistant&&!overdriveActive){
       const rate=.11+Math.min(.22,(pos.y-250)/420)
       iceLevel=clamp(iceLevel+rate*dt,0,1)
@@ -166,14 +171,14 @@ export function createAtmosphereAndUnibeam(scene,{
     const supersonic=flying&&speed>52
     if(supersonic&&!wasSupersonic){
       wasSupersonic=true
-      fx?.wave?.(pos.clone().setY(pos.y+1),9.5)
+      fx?.wave?.(pos.clone().setY(pos.y+1),5.8)
       sound?.impact?.(false)
-      onShake?.(.12,.18)
+      onShake?.(.065,.09)
     }else if(speed<45){
       wasSupersonic=false
     }
 
-    const machFactor=flying?clamp((speed-50)/22,0,1):0
+    const machFactor=flying?clamp((speed-56)/38,0,1):0
     const reentryFactor=flying&&pos.y>95&&vel.y<-28?clamp((-vel.y-28)/22,0,1):0
     if(machFactor>.015||reentryFactor>.015){
       aeroFx.visible=true
@@ -254,7 +259,7 @@ export function createAtmosphereAndUnibeam(scene,{
   }
 
   return {
-    reset,update,deIce,isIceResistant,
+    reset,update,deIce,addIce,isIceResistant,
     get holdTime(){return holdTime},
     get iceLevel(){return iceLevel},
     get iceStalled(){return iceStalled},

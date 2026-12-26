@@ -1,4 +1,5 @@
 import {rig30} from './gear30.js'
+import {attachSuitNanoshield} from './nano-weapons.js'
 import * as T from 'three'
 import {wardrobe20} from './wardrobe20.js'
 
@@ -41,7 +42,8 @@ const manifest=[
   ['Rescue','Mark 49 drone defense armor',46,162,1.08,.128,[.88,1.54,1.84]],
   ['Stealth','Mark 15 optical camo armor',47,156,1.14,.118,[.66,1.38,.64]],
   ['Silver Centurion','Mark 33 heavy munitions',41,146,1.28,.155,[1.14,1.36,1.76]],
-  ['Marvel Rivals','Chronovium Duelist armor',46,172,1.22,.168,[1.12,1.58,2.08]]
+  ['Model 51','Model-Prime Chronovium armor',46,172,1.22,.168,[1.12,1.58,2.08]],
+  ['Mark 42','Iron Man 3 prehensile armor',44,154,1.18,.152,[1.06,1.46,1.79]]
 ]
 
 // Gaskets, graphite, shell, edge, accent, underplate, vents, light pipe,
@@ -92,8 +94,10 @@ export const finishes=[
  [0x050608,0x161920,0x1c2028,0x3c4554,0x526073,0x0e1117,0x030406,0x2ec4e6,0xbaf4ff,0x343d4b,0x1f3645,0x252c38],
  // Silver Centurion (Mark 33): classic deep crimson armor, brushed titanium-silver shoulders and fiery cyan-white arc core.
  [0x0e0c10,0x2c3038,0xa81722,0xdce2ea,0xf2f6fa,0x5c0d15,0x08090c,0x66e6ff,0xf0fcff,0xbac2cc,0xe8eef5,0x6d7682],
- // Marvel Rivals (Chronovium Duelist): stylized bold scarlet-crimson, bright champagne gold, dark carbon frame and vivid Chronovium cyan-white core.
- [0x090b12,0x1d222c,0xc91e28,0xf0c154,0xffdc7a,0x691019,0x060911,0x5cf2ff,0xf3ffff,0xd49d3b,0xffe89e,0x60492b]
+ // Model 51 (Model-Prime Chronovium): stylized bold scarlet-crimson, bright champagne gold, dark carbon frame and vivid Chronovium cyan-white core.
+ [0x090b12,0x1d222c,0xc91e28,0xf0c154,0xffdc7a,0x691019,0x060911,0x5cf2ff,0xf3ffff,0xd49d3b,0xffe89e,0x60492b],
+ // Mark 42 (Iron Man 3 "Prodigal Son"): champagne-gold dominant plating, hot-rod crimson trim, carbon frame and bright ice-cyan arc core.
+ [0x110d0b,0x22262e,0xdcb564,0xf0d284,0xab1c26,0x684824,0x090a0d,0x62e8ff,0xeffcff,0xb8242e,0xfff2c6,0x7d5d2d]
 ]
 // These drives affect gameplay independently of optional high-detail geometry.
 const hardware={
@@ -114,7 +118,8 @@ const hardware={
   Rescue:{guard:.07,carry:.91,throttle:5.0,rescueDrones:true,tip:'Mark 49 drone defense armor. 0 deploys 6 escort drones · 9 projects wide repair barrier.'},
   Stealth:{guard:.14,carry:.42,throttle:5.2,stealthCamo:true,blades:true,tip:'Mark 15 Sneaky. Enter toggles optical camo to drop locks and deal 2.2× ambush hits · Y stealth blades.'},
   'Silver Centurion':{gauntlet:1.25,guard:.11,throttle:4.4,centurion:true,blades:true,modularPod:true,rotaryGun:true,autoTurret:true,tip:'Mark 33 heavy munitions. Y energizer blades · 0 auto-tracking shoulder gatling · 7 wrist gun · I missiles.'},
-  'Marvel Rivals':{guard:.1,throttle:5.3,carry:.35,rivals:true,highAltitude:true,tip:'LMB Repulsor Blast (1-2-Twin AoE) · RMB/1 Unibeam · Shift Hyper-Velocity · E Armor Overdrive · F Micro-Missiles · Q Invincible Pulse Cannon.'}
+  'Model 51':{guard:.1,throttle:5.3,carry:.35,rivals:true,highAltitude:true,tip:'LMB Repulsor Blast · RMB/1 Unibeam · Y Blades · T Lift/Throw Car · E Overdrive · F Micro-Missiles · Q Pulse Cannon · J Melee · K Guard · 9 Nano Shield.'},
+  'Mark 42':{guard:.085,nano:true,modularPod:true,prehensile:true,veronica:true,throttle:4.7,carry:.22,tip:'Iron Man 3 Prodigal Son armor. Prehensile gold/crimson flaps · Y Blades · 7 Gun · I Rockets · 8–0 & Enter modular weapons.'}
 }
 export const suits=manifest.map(([title,spec,cruise,boost,damage,charge,jet],i)=>({
  title,spec,cruise,boost,damage,charge,jet,color:finishes[i][7],
@@ -206,7 +211,7 @@ function panelSet(index){
     }
     return {plate,ring,done}
   }
-  return {part,modules,rgb,mat}
+  return {part,modules,rgb,mat,finish:finishes[index],title:suits[index]?.title}
 }
 
 // The new fittings use the same local coordinates as the Blender anchors.
@@ -437,6 +442,7 @@ function buildAccessories(index,bones){
   if(index>=25)return rig30(index,bones,kit)
   if(index>=18){
     flightPack(index,bones,part)
+    attachSuitNanoshield(limbs,modules,kit.title||('Suit '+index),kit.finish,'classic')
     return modules
   }
   if(index>=15){
@@ -515,6 +521,7 @@ function buildAccessories(index,bones){
         }
       }
     }
+    attachSuitNanoshield(limbs,modules,kit.title||('Suit '+index),kit.finish,'classic')
     return modules
   }
   const orbit=[4,11].includes(index)
@@ -778,6 +785,7 @@ function buildAccessories(index,bones){
       P(7,[[-15,-57],[h*.76,61],[h*.78,72],[11,13]],104,11,7,.14,1)
     })
   }
+  attachSuitNanoshield(limbs,modules,kit.title||('Suit '+index),kit.finish,'classic')
   return modules
 }
 
@@ -791,7 +799,7 @@ const drives=[
   [5,-2.14,.36,.086,26],[4,.74,.49,.30,-8],[8,1.07,.28,.126,15],
   [2,-.63,.32,.32,-7],[6,.16,.09,.38,9],[3,2.32,.08,.102,28],
   [4,-1.16,.41,.13,-13],[6,-.54,.48,.17,16],[8,1.91,.15,.092,-19],[3,-1.69,.23,.23,-12], [7,1.73,.11,.14,18], [5,-.32,.19,.32,-24], [6,.42,.18,.16,22], [7,.28,.24,.13,24], [4,.42,.21,.18,20], [7,.86,.16,.12,25], [8,.12,.22,.19,29],
-  [8,0,.38,.28,9], [6,1.15,.14,.14,21], [3,-.48,.16,.09,-14], [5,.54,.24,.21,19], [7,.92,.18,.15,27]
+  [8,0,.38,.28,9], [6,1.15,.14,.14,21], [3,-.48,.16,.09,-14], [5,.54,.24,.21,19], [7,.92,.18,.15,27], [6,.78,.20,.17,23]
 ]
 function ribbonsGeometry(){
   const p=[],indices=[]
@@ -913,7 +921,7 @@ const movement=[
   [ .31, .33, .19, .48, .11, .02, 4.7,-.09, .136],
   [ .64,-.22, .02, .22, .26, .21, 3.1,-.28, .065],
   [.17,.21,.65,.16,.13,.087,3.54,.21,.124], [.43,.56,.18,.41,.13,.18,4.35,-.18,.19], [.24,.28,.12,.25,.16,.08,4.8,.16,.12], [.18,.16,.52,.12,.11,.05,4.9,.19,.09], [.12,.18,.24,.18,.12,.06,4.2,.16,.08], [.28,.31,.16,.22,.18,.09,5.1,.23,.12], [.34,.22,.48,.19,.15,.04,3.9,.21,.14],
-  [.46,.52,.14,.58,.24,.08,2.4,.22,.24], [.22,.24,.56,.15,.12,.07,4.4,.18,.1], [.14,.16,.28,.14,.1,.04,5.4,.21,.08], [.31,.35,.22,.34,.19,.11,4.1,.25,.16], [.26,.29,.34,.19,.14,.08,5.6,.24,.13]
+  [.46,.52,.14,.58,.24,.08,2.4,.22,.24], [.22,.24,.56,.15,.12,.07,4.4,.18,.1], [.14,.16,.28,.14,.1,.04,5.4,.21,.08], [.31,.35,.22,.34,.19,.11,4.1,.25,.16], [.26,.29,.34,.19,.14,.08,5.6,.24,.13], [.29,.33,.31,.23,.15,.09,5.0,.26,.14]
 ]
 export function suitRig(rig){
   const {spine,head,limbs}=rig

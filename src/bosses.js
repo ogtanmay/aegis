@@ -7,21 +7,27 @@ import {polish} from './titanSurface.js'
 const V=T.Vector3,{sin,cos,PI,max,min,hypot,acos,atan2}=Math
 const clip=(x,a=0,b=1)=>max(a,min(b,x))
 
-// Multi-Phase Armored Boss Encounters (Shift + B / Hall Console [7] / Emergency Alerts)
+// Multi-Phase Armored Boss Encounters (Ctrl + B / Hall Console [7] / Emergency Alerts)
 // Built directly on top of AEGIS's real Blender-authored patrolKit 15-bone SkinnedMesh
 // enemy rigs and Fleet33 enemy assault craft geometry with bespoke boss weaponry & GLSL VFX.
 export const BOSS_ROSTER=[
-  {id:'iron_monger',   title:'IRON MONGER',           role:'warden',   hp:920, scale:1.86, color:0xff8e3c, callout:'Massive arc-reactor signature detected. Iron Monger engaging!'},
-  {id:'whiplash',      title:'WHIPLASH MK II',        role:'enforcer', hp:780, scale:1.52, color:0x5ceeff, callout:'High-voltage plasma whips detected. Whiplash Mark Two inbound!'},
-  {id:'hammer_drones', title:'HAMMER DRONE VANGUARD', role:'wing',     hp:840, scale:1.56, color:0xffb84d, callout:'Hammer Industries military drone squadron locking onto your signal!'},
-  {id:'crimson_dynamo',title:'CRIMSON DYNAMO',        role:'warden',   hp:980, scale:1.80, color:0xff4438, callout:'Heavy electromagnetic shock-armor detected. Crimson Dynamo online!'}
+  {id:'iron_monger',   title:'IRON MONGER',           role:'warden',   hp:920,  scale:1.86, color:0xff8e3c, callout:'Massive arc-reactor signature detected. Iron Monger engaging!'},
+  {id:'whiplash',      title:'WHIPLASH MK II',        role:'enforcer', hp:780,  scale:1.52, color:0x5ceeff, callout:'High-voltage plasma whips detected. Whiplash Mark Two inbound!'},
+  {id:'hammer_drones', title:'HAMMER DRONE VANGUARD', role:'wing',     hp:840,  scale:1.56, color:0xffb84d, callout:'Hammer Industries military drone squadron locking onto your signal!'},
+  {id:'crimson_dynamo',title:'CRIMSON DYNAMO',        role:'warden',   hp:980,  scale:1.80, color:0xff4438, callout:'Heavy electromagnetic shock-armor detected. Crimson Dynamo online!'},
+  {id:'ultron',        title:'ULTRON PRIME',          role:'wing',     hp:1280, scale:1.72, color:0xff2838, callout:'Alert! Rogue vibranium AI signature detected. Ultron Prime is invading the network!'},
+  {id:'blizzard',      title:'BLIZZARD',              role:'enforcer', hp:860,  scale:1.54, color:0x78e8ff, callout:'Sub-zero cryo emitters locking on! Blizzard is freezing the airspace!'},
+  {id:'madame_masque', title:'MADAME MASQUE',         role:'wing',     hp:820,  scale:1.44, color:0xffd24c, callout:'Maggia high-speed skimmer inbound — Madame Masque with stealth drones!'}
 ]
 
 const BOSS_PALETTES={
   iron_monger:   {primary:0x46505e,secondary:0x232932,trim:0x8b95a3,glow:0xff8e3c},
   whiplash:      {primary:0x2b323d,secondary:0x171b22,trim:0x96a4b5,glow:0x5ceeff},
   hammer_drones: {primary:0x3e4b3b,secondary:0x212820,trim:0x8a9484,glow:0xffb84d},
-  crimson_dynamo:{primary:0x9e1620,secondary:0x24181c,trim:0xd8e0ea,glow:0xff4438}
+  crimson_dynamo:{primary:0x9e1620,secondary:0x24181c,trim:0xd8e0ea,glow:0xff4438},
+  ultron:        {primary:0x9ca6b4,secondary:0x1c2028,trim:0xe2ebf5,glow:0xff2838},
+  blizzard:      {primary:0x5ba8d6,secondary:0x162a3d,trim:0xd8f6ff,glow:0x78e8ff},
+  madame_masque: {primary:0x242129,secondary:0x141118,trim:0xffcf48,glow:0xffd24c}
 }
 
 function makePlumeMaterial(hex){
@@ -306,7 +312,7 @@ function createDynamicWhip(whipMat,side){
 }
 
 export function createBossSystem(scene,{
-  land,fx,sound,notify,voice,hitPlayer,onDefeat
+  land,fx,sound,notify,voice,hitPlayer,onDefeat,onBossEffect
 }){
   const root=new T.Group()
   root.name='Stark Rival Bosses'
@@ -321,6 +327,9 @@ export function createBossSystem(scene,{
     const isWhiplash=def.id==='whiplash'
     const isHammer=def.id==='hammer_drones'
     const isDynamo=def.id==='crimson_dynamo'
+    const isUltron=def.id==='ultron'
+    const isBlizzard=def.id==='blizzard'
+    const isMasque=def.id==='madame_masque'
 
     const skel=buildBossSkeleton(def,pal)
     g.add(skel.actor)
@@ -443,7 +452,84 @@ export function createBossSystem(scene,{
       }
     }
 
-    const barrierMat=makeBarrierMaterial(0xff4e38)
+    if(isUltron){
+      // Ultron Prime: flared vibranium ear-antennae, glowing crimson jaw, gravimetric dorsal halo & 2 Ultron Sentry escorts
+      for(const s of [-1,1]){
+        const ear=new T.Mesh(new T.ConeGeometry(.045,.26,6),trimMat)
+        ear.position.set(s*.15,.1,.01);ear.rotation.z=-s*.52;ear.rotation.x=.22
+        skel.head.add(ear)
+        const plume=new T.Mesh(new T.ConeGeometry(.075,.52,12,1,true),plumeMat)
+        plume.rotation.x=PI;plume.position.set(s*.14,-.05,-.22)
+        skel.chest.add(plume);plumes.push(plume)
+      }
+      const jaw=new T.Mesh(new T.BoxGeometry(.14,.048,.1),glowMat)
+      jaw.position.set(0,-.02,.11);skel.head.add(jaw)
+      const halo=new T.Mesh(new T.TorusGeometry(.32,.02,8,24),glowMat)
+      halo.position.set(0,.42,-.18);skel.chest.add(halo)
+
+      const sentryGeo=decodeFleetGeometry('blade',pal)
+      const sentryMat=polish(new T.MeshPhysicalMaterial({
+        vertexColors:true,metalness:.9,roughness:.18,clearcoat:.5
+      }),{scale:4.8,strength:.95})
+      for(const s of [-1,1]){
+        const d=new T.Group()
+        d.name='Ultron Sentry '+s
+        const mesh=new T.Mesh(sentryGeo,sentryMat)
+        mesh.scale.setScalar(.36)
+        const thruster=new T.Mesh(new T.ConeGeometry(.14,.65,10,1,true),plumeMat)
+        thruster.rotation.x=-PI/2;thruster.position.set(0,.04,.92)
+        d.add(mesh,thruster)
+        g.add(d)
+        escorts.push({mesh:d,thruster,side:s,alive:true,hp:210,label:'Ultron Sentry'})
+      }
+    }
+
+    if(isBlizzard){
+      // Blizzard: dorsal cryo-tanks, frost gauntlets & crystalline shoulder spires
+      for(const s of [-1,1]){
+        const tank=new T.Mesh(new T.CylinderGeometry(.07,.07,.44,10),trimMat)
+        tank.position.set(s*.13,.26,-.2)
+        const cryoCore=new T.Mesh(new T.CylinderGeometry(.045,.045,.34,10),glowMat)
+        cryoCore.position.set(s*.13,.26,-.23)
+        const spire=new T.Mesh(new T.ConeGeometry(.055,.26,5),glowMat)
+        spire.position.set(s*.24,.46,-.04);spire.rotation.z=-s*.35
+        skel.chest.add(tank,cryoCore,spire)
+      }
+      for(const arm of skel.arms){
+        const gaunt=new T.Mesh(new T.CylinderGeometry(.075,.062,.24,8),glowMat)
+        gaunt.position.set(0,-.24,0)
+        arm.elbow.add(gaunt)
+      }
+    }
+
+    if(isMasque){
+      // Madame Masque: sculpted gold mask plate, airborne repulsor skimmer board & 2 stealth laser drones
+      const mask=new T.Mesh(new T.BoxGeometry(.16,.19,.06),trimMat)
+      mask.position.set(0,.05,.11);skel.head.add(mask)
+      const skimmer=new T.Mesh(new T.BoxGeometry(.75,.07,1.45),darkMat)
+      skimmer.position.set(0,-.86,.08)
+      const trimEdge=new T.Mesh(new T.TorusGeometry(.52,.025,6,18),trimMat)
+      trimEdge.rotation.x=PI/2;trimEdge.position.set(0,-.86,.08)
+      const underGlow=new T.Mesh(new T.ConeGeometry(.18,.58,10,1,true),plumeMat)
+      underGlow.rotation.x=PI;underGlow.position.set(0,-1.18,.08)
+      skel.hips.add(skimmer,trimEdge,underGlow);plumes.push(underGlow)
+
+      const droneGeo=decodeFleetGeometry('fighter',pal)
+      const droneMat=new T.MeshStandardMaterial({color:0x222029,metalness:.85,roughness:.24})
+      for(const s of [-1,1]){
+        const d=new T.Group()
+        d.name='Maggia Stealth Drone '+s
+        const mesh=new T.Mesh(droneGeo,droneMat)
+        mesh.scale.setScalar(.28)
+        const eye=new T.Mesh(new T.SphereGeometry(.12,10,8),glowMat)
+        eye.position.set(0,.05,-.45)
+        d.add(mesh,eye)
+        g.add(d)
+        escorts.push({mesh:d,side:s,alive:true,hp:155,label:'Maggia Stealth Drone'})
+      }
+    }
+
+    const barrierMat=makeBarrierMaterial(isUltron?0xff2838:0xff4e38)
     const barrier=new T.Mesh(new T.SphereGeometry(1.48*def.scale,28,20),barrierMat)
     barrier.position.y=1.18*def.scale
     barrier.visible=false
@@ -564,7 +650,7 @@ export function createBossSystem(scene,{
         const ep=liveEscort.mesh.getWorldPosition(new V())
         fx?.wave?.(ep,7)
         fx?.hit?.(ep,new V(0,1,0),1.2)
-        notify?.('Hammer Escort Drone destroyed!',1.0)
+        notify?.(`${liveEscort.label||'Escort Drone'} destroyed!`,1.0)
       }
     }
     if(boss.barrierHp>0){
@@ -575,16 +661,21 @@ export function createBossSystem(scene,{
       if(boss.barrierHp<=0){
         boss.rig.barrier.visible=false
         fx?.wave?.(boss.pos.clone().setY(boss.pos.y+1.8),10)
-        notify?.(`${boss.def.title}   /   EM Barrier shattered!`,1.2)
+        notify?.(`${boss.def.title}   /   Energy Barrier shattered!`,1.2)
       }
     }
     boss.hp=max(0,boss.hp-amount)
     boss.flash=.18
     if(boss.phase===1&&boss.hp>0&&boss.hp<=boss.maxHp*.5){
       boss.phase=2
-      if(boss.def.id==='crimson_dynamo'){
-        boss.barrierHp=220
+      if(boss.def.id==='crimson_dynamo'||boss.def.id==='ultron'){
+        boss.barrierHp=boss.def.id==='ultron'?280:220
         boss.rig.barrier.visible=true
+      }
+      if(boss.def.id==='ultron'){
+        onBossEffect?.('ultron_hack',boss)
+      }else if(boss.def.id==='blizzard'){
+        onBossEffect?.('frost_surge',boss)
       }
       fx?.wave?.(boss.pos.clone().setY(boss.pos.y+1.5),16)
       sound?.impact?.(true)
@@ -611,7 +702,7 @@ export function createBossSystem(scene,{
   function poseBoss(b,time,pitchToPlayer,dt){
     const {rig,def}=b
     const {hips,chest,head,legs,arms,bodyMesh}=rig.skel
-    const air=def.id==='hammer_drones'
+    const air=def.id==='hammer_drones'||def.id==='ultron'||def.id==='madame_masque'
     const run=air?0:b.moveBlend
     const gait=b.stride
     const slamU=b.telegraphTimer>0?1-b.telegraphTimer/.85:0
@@ -733,17 +824,24 @@ export function createBossSystem(scene,{
     const dyaw=atan2(sin(targetYaw-rig.group.rotation.y),cos(targetYaw-rig.group.rotation.y))
     rig.group.rotation.y+=dyaw*(1-Math.exp(-dt*5.8))
 
-    const moveSpd=(boss.phase===2?9.6:6.8)*(def.id==='whiplash'?1.15:1)
+    const moveSpd=(boss.phase===2?10.4:7.2)*(def.id==='whiplash'||def.id==='madame_masque'?1.24:def.id==='ultron'?1.18:1)
     const moving=dist>11&&boss.telegraphTimer<=0
     boss.moveBlend+=((moving?1:0)-boss.moveBlend)*(1-Math.exp(-dt*9))
     if(moving&&dist>.01){
       boss.pos.x+=(dx/dist)*moveSpd*dt
       boss.pos.z+=(dz/dist)*moveSpd*dt
+      if(def.id==='madame_masque'||def.id==='ultron'){
+        // Agile airborne strafing orbit
+        const strafe=sin(time*(def.id==='madame_masque'?2.2:1.4))*moveSpd*.65
+        boss.pos.x+=(-dz/dist)*strafe*dt
+        boss.pos.z+=(dx/dist)*strafe*dt
+      }
       boss.stride+=dt*moveSpd*1.85
     }
     const groundY=max(0,land?.ground?.(boss.pos.x,boss.pos.z)??0)+.03
-    if(def.id==='hammer_drones'){
-      const desiredY=max(groundY+3.8,min(playerPos.y+.6,groundY+26))+sin(time*2.2)*.55
+    if(def.id==='hammer_drones'||def.id==='ultron'||def.id==='madame_masque'){
+      const hoverFloor=def.id==='ultron'?6.2:3.8
+      const desiredY=max(groundY+hoverFloor,min(playerPos.y+1.4,groundY+42))+sin(time*2.2)*.65
       boss.pos.y+=(desiredY-boss.pos.y)*(1-Math.exp(-dt*3.8))
     }else{
       boss.pos.y+=(groundY-boss.pos.y)*(1-Math.exp(-dt*9))
@@ -771,7 +869,7 @@ export function createBossSystem(scene,{
     if(boss.telegraphTimer>0){
       boss.telegraphTimer=max(0,boss.telegraphTimer-dt)
       const u=1-boss.telegraphTimer/.85
-      const slamR=def.id==='whiplash'?14.5:12.5
+      const slamR=def.id==='whiplash'||def.id==='ultron'?15.5:12.5
       rig.telegraph.visible=true
       rig.telegraph.position.y=max(.05,groundY-boss.pos.y+.06)
       rig.telegraph.scale.setScalar((slamR*2)/21)
@@ -790,30 +888,64 @@ export function createBossSystem(scene,{
           if(attackDir.lengthSq()<1e-4)attackDir.set(0,0,1)
           else attackDir.normalize()
           hitPlayer?.(boss.phase===2?26:18,attackDir)
+          if(def.id==='blizzard')onBossEffect?.('frost_hit',boss)
         }
       }
       return
     }
 
     boss.attackCD-=dt*(boss.phase===2?1.38:1)
-    if(boss.attackCD<=0&&dist3<135){
-      const slamRange=(def.id==='whiplash'?14.5:12.5)-.8
+    if(boss.attackCD<=0&&dist3<145){
+      const slamRange=(def.id==='whiplash'||def.id==='ultron'?15.5:12.5)-.8
       const verticalGap=Math.abs(playerPos.y-boss.pos.y)
-      if(dist3<slamRange&&verticalGap<7.5){
+      if(dist3<slamRange&&verticalGap<8.5){
         boss.telegraphTimer=.85
-        boss.attackCD=2.6
-        notify?.(`${def.title}   /   Heavy attack incoming — Guard [K] or Dodge [L]!`,1.0)
+        boss.attackCD=2.5
+        if(def.id==='whiplash'){
+          notify?.('WHIPLASH   /   Sweeping plasma whip vortex incoming — Jump or Dodge [L]!',1.1)
+        }else if(def.id==='blizzard'){
+          notify?.('BLIZZARD   /   Sub-zero cryo floor surge — Airborne [Space]!',1.1)
+          onBossEffect?.('cryo_zone',boss)
+        }else if(def.id==='crimson_dynamo'){
+          notify?.('CRIMSON DYNAMO   /   EMP Shock Ring charging — Guard [K]!',1.1)
+        }else if(def.id==='iron_monger'){
+          notify?.('IRON MONGER   /   Seismic Ground Pound — Dodge [L]!',1.1)
+        }else if(def.id==='ultron'){
+          notify?.('ULTRON PRIME   /   Vibranium Repulsor Pulse incoming!',1.1)
+        }else{
+          notify?.(`${def.title}   /   Heavy attack incoming — Guard [K] or Dodge [L]!`,1.0)
+        }
       }else{
-        boss.attackCD=def.id==='iron_monger'?.55:def.id==='hammer_drones'?.75:1.15
+        boss.attackCD=def.id==='iron_monger'?.55:def.id==='ultron'||def.id==='madame_masque'?.68:def.id==='hammer_drones'?.75:1.1
         boss.strikeTimer=.24
         attackFrom.copy(boss.pos).setY(boss.pos.y+boss.height*.68)
         attackTo.copy(playerPos).setY(playerPos.y+1.05)
-        fx?.shot?.(attackFrom,attackTo,def.id==='crimson_dynamo'||boss.phase===2)
+        if(def.id==='hammer_drones'){
+          // Synchronized 3-shot fan salvo
+          for(const sOff of [-2.4,0,2.4]){
+            const f=attackFrom.clone();f.x+=sOff
+            fx?.shot?.(f,attackTo,true)
+          }
+        }else if(def.id==='madame_masque'&&Math.random()<.28){
+          // Decoy hologram blink reposition
+          const bAng=Math.random()*Math.PI*2
+          boss.pos.x=playerPos.x+Math.cos(bAng)*26
+          boss.pos.z=playerPos.z+Math.sin(bAng)*26
+          fx?.flash?.(attackFrom,0xffd24c,2.2,.16)
+          fx?.shot?.(attackFrom,attackTo,true)
+        }else if(def.id==='whiplash'){
+          fx?.shot?.(attackFrom,attackTo,true)
+          fx?.wave?.(attackFrom,6.5)
+        }else{
+          fx?.shot?.(attackFrom,attackTo,def.id==='crimson_dynamo'||def.id==='ultron'||boss.phase===2)
+        }
         fx?.flash?.(attackFrom,def.color,1.25,.09)
         sound?.combat?.('hostile')
         if(Math.random()<(boss.phase===2?.62:.48)){
           attackDir.subVectors(attackTo,attackFrom).normalize()
-          hitPlayer?.(def.id==='iron_monger'?8:11,attackDir)
+          hitPlayer?.(def.id==='iron_monger'?8:def.id==='ultron'?13:11,attackDir)
+          if(def.id==='blizzard')onBossEffect?.('frost_hit',boss)
+          if(def.id==='crimson_dynamo')onBossEffect?.('emp_hit',boss)
         }
       }
     }

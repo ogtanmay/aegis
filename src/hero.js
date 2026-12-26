@@ -1736,10 +1736,11 @@ export function createHero(scene) {
     armor.forward.value=slide;
     armor.nozzle.value=state.showcase?0:THREE.MathUtils.damp(armor.nozzle.value,Math.max(+state.fly||0,state.chargeLift||0,.79*(state.land||0)),32,dt);
     for(const {hatch,scoop,s} of shutters){
-      const deploy=Math.max(latch,.8*(state.arrest||0),.55*Math.abs(state.drift||0));
-      scoop.rotation.set(.12+.46*deploy,-.14*s*deploy,.09*s*deploy)
-      scoop.position.z=.171+.052*deploy;
-      scoop.position.x=s*(.11+.007*deploy);
+      const sideFlap=s<0?(state.flapLeft||0):(state.flapRight||0);
+      const deploy=Math.max(latch,.8*(state.arrest||0),.55*Math.abs(state.drift||0),.85*(state.airbrake||0),sideFlap);
+      scoop.rotation.set(.12+.54*deploy,-.16*s*deploy,.11*s*deploy)
+      scoop.position.z=.171+.064*deploy;
+      scoop.position.x=s*(.11+.012*deploy);
       hatch.position.set(s*(.055-.055*slide),.484+.017*(1-slide),.165+.083*lift);
       hatch.rotation.set(-.18*(1-slide),s*.25*(1-slide),s*(1-slide)*.21)
       hatch.visible=latch>.02;

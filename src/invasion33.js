@@ -135,6 +135,7 @@ export function invasion33(scene,hooks={}){
  function prepare(){
    if(phone||hooks.quality?.()==='low')return []
    art??=breachArt(scene,portal,hooks)
+   if(globalThis.__ensureFleet33__&&!globalThis.__AEGIS_FLEET33__)return [art.root]
    fleet??=fleet33(scene)
    wrecks??=wreck34(scene,hooks)
    fleet.prime()

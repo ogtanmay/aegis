@@ -2,7 +2,7 @@ import * as T from 'three'
 
 const V=T.Vector3
 
-// House Party Protocol (Shift + H)
+// House Party Protocol (Ctrl + H)
 // Summons 3 autonomous AI Iron Legion wingmen from the Hall of Armor roster with
 // custom GLSL ion-thruster plumes, dynamic flight banking, and clean GPU disposal.
 function makeLegionPlumeMaterial(hex){

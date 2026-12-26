@@ -34,7 +34,9 @@ const V=T.Vector3
 export async function makeView(canvas,video) {
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
   const fx=optics(renderer)
+  const isSoftwareGl=!!fx.isSoftwareGl
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.07,4200)
+  scene.userData.isSoftwareGl=isSoftwareGl
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=1.05
   renderer.shadowMap.enabled=true
@@ -229,7 +231,8 @@ export async function makeView(canvas,video) {
   function resize(){
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt((matchMedia('(pointer:coarse)').matches?1850000:8294400)/(innerWidth*innerHeight)))*ratio*renderScale)
+    const basePr=isSoftwareGl?1:Math.min(devicePixelRatio,2,Math.sqrt((matchMedia('(pointer:coarse)').matches?1850000:8294400)/(innerWidth*innerHeight)))
+    renderer.setPixelRatio(basePr*ratio*renderScale)
     renderer.setSize(innerWidth,innerHeight,false)
   }
   function configure(v){
@@ -298,7 +301,8 @@ export async function makeView(canvas,video) {
     }
     if(scene.userData.rain)scene.userData.rain.render(renderer,camera,skybox,water,where,reflections)
     weather.rain(renderer,camera,updateShelter)
-    scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time)
+    if(reflections>0&&!isSoftwareGl)scene.userData.updatePlanarReflectors?.(renderer,scene,camera,time,reflections)
+    scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time,inArctic)
     weather.hide()
   }
   // Compile the actual linear-light programs while the hangar is visible.
@@ -370,5 +374,23 @@ export async function makeView(canvas,video) {
       renderer.setRenderTarget(target)
     }
   }
-  return {scene,camera,renderer,render,configure,sunset,warm,primePark,weather,get dusk(){return dusk.value===1},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
+  let inArctic=false
+  function setArcticMode(on){
+    inArctic=!!on
+    water.visible=!inArctic
+    if(inArctic){
+      scene.fog.color.setHex(0xb8d4ea)
+      scene.fog.density=.0021
+      sun.color.setHex(0xd8ecff);sun.intensity=2.45
+      rim.color.setHex(0x64f2c8);rim.intensity=.85
+      hemi.color.setHex(0xcbe8ff);hemi.groundColor.setHex(0x7ca2bf);hemi.intensity=1.28
+      scene.background=new T.Color(0x0b1a2d)
+    }else{
+      scene.fog.density=.00138
+      scene.background=null
+      weather.apply()
+    }
+    dirty=true
+  }
+  return {scene,camera,renderer,render,configure,sunset,setArcticMode,warm,primePark,weather,get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
 }

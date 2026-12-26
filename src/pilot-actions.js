@@ -8,7 +8,7 @@ const duration={idle:1,pulse:.244,punch:.365,cross:.435,kick:.58,uppercut:.593,p
 const combo=['punch','cross','kick','uppercut']
 const names={somersault:'Jet rebound',sweep:'Solar sweep',nanoblade:'Nanoblades',chest:'Core burst',salvo:'Salvo',flame:'Fire jets',dodge:'Evade',backroll:'Back roll',parry:'Riposte',lift:'Lift',carry:'Carry',throw:'Throw',airdrop:'Air drop',block:'Guard',hurt:'Hit',uppercut:'Uppercut',cross:'Cross',punch:'Jab',kick:'Kick',ko:'Offline'}
 const moveSkills=['chest','salvo','flame','sweep']
-export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,rebound,interceptHit,externalFight,externalRay,externalTarget,damageBoss,consumeAmbush}){
+export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city,hero,pos,vel,heading,lateral,eye,pressed,breakAt,debris,kick,knocked,onArmorBreak,rebound,interceptHit,externalFight,externalRay,externalTarget,damageBoss,consumeAmbush}){
  const evadeDir=new V(),tmpV=new V(),palmA=new V(),palmB=new V()
  let hp=100,elapsed=0,phase=0,action='idle',stance=0,dodgeSide=1,chain=0,chainLife=0,invuln=0,parry=0
  let age=0,attackDelivered=false,clears=0,target=null,focused=false,queued=false,bruised=0,comboBonus=0
@@ -65,6 +65,10 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    cd={chest:0,salvo:0,flame:0,sweep:0,nanoblade:0,dodge:0}
    effects.reset();drop();change('idle');document.body.classList.remove('knocked')
  }
+ function setHp(value){
+   hp=Math.max(0,Math.min(100,value))
+   return hp
+ }
  function heal(amount){
    if(hp<=0||!(amount>0))return 0
    const before=hp
@@ -95,7 +99,14 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
    const loss=Math.max(1,Math.round(amount));hp=Math.max(0,hp-loss);bruised=4.8;invuln=.25
    fx.flash(eye(),0xff5421,1.31,.16);kick(.105,.18)
    if(dir)vel.addScaledVector(dir,Math.min(5,loss*.39))
-   if(!hp){effects.reset();drop();change('ko');sound.combat('ko');knocked()}
+   if(!hp){
+     if(onArmorBreak?.()){
+       hp=1;invuln=2.6;bruised=5.0
+       effects.reset();drop();change('idle')
+       return loss
+     }
+     effects.reset();drop();change('ko');sound.combat('ko');knocked()
+   }
    return loss
  }
  function jab(){
@@ -179,13 +190,13 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
       change('dodge');cd.dodge=.82;sound.trick('dodge',dodgeSide);queued=false;return
     }
     if(k==='KeyK'&&free()){parry=.195;change('block');return}
-    if(k==='KeyY'&&(kit?.nano||kit?.blades)){
+    if(k==='KeyY'&&(kit?.nano||kit?.blades||kit?.rivals)){
       if(cd.nanoblade>0){notify('Blades   /   '+cd.nanoblade.toFixed(1)+'s',.8);return}
       if(free()||combo.includes(action)&&phase>.35){
-        change('nanoblade');cd.nanoblade=2.4;queued=false
+        change('nanoblade');cd.nanoblade=kit?.rivals?1.9:2.4;queued=false
         target=assist(eye(),heading,9.5,-.15)
         sound.combat('cross')
-        const label=kit?.centurion?'Energizer blades':kit?.stealthCamo?'Stealth blades':'Nanotech blades'
+        const label=kit?.rivals?'Chronovium blades':kit?.centurion?'Energizer blades':kit?.stealthCamo?'Stealth blades':'Nanotech blades'
         notify(kit.title+'   /   '+label,.95);return
       }
     }
@@ -325,12 +336,12 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  }
  function bladeSlash(){
    const ambush=consumeAmbush?.()||1
-   const reach=4.8,center=eye().addScaledVector(heading,2.15)
+   const reach=kit?.rivals?5.4:4.8,center=eye().addScaledVector(heading,2.15)
    for(const palm of hero.palms){
      const p=palm.getWorldPosition(new V())
-     fx.flash(p,kit?.centurion?0x9ef6ff:0xffd272,1.9,.09)
+     fx.flash(p,(kit?.centurion||kit?.rivals)?0x8cf8ff:0xffd272,kit?.rivals?2.3:1.9,.10)
    }
-   fx.wave(center,3.8)
+   fx.wave(center,kit?.rivals?4.6:3.8)
    if(incidents.active)incidents.area(center,reach,88*kit.damage*ambush,heading,'sweep')
    const bossSlashed=(damageBoss?.(center,reach,88*kit.damage*ambush)||0)>0
    // Sample a tight 3-ray horizontal blade arc in front of the forearms so
@@ -437,7 +448,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
        if(item.lastElementChild.textContent!==digit)item.lastElementChild.textContent=digit
     }
  }
- return {incidents,aimTrace,sight,assist,hit,hurt,heal,input,update,move,render,start,reset,clear,startAction,
+ return {incidents,aimTrace,sight,assist,hit,hurt,heal,setHp,input,update,move,render,start,reset,clear,startAction,
    get state(){return {action,phase,kneeDrive,stance,dodgeSide,airWind,airDrive,airReturn}},get dead(){return hp<=0},get label(){return names[action]},
    get canFire(){return hp>0&&['idle','pulse','beam','launch'].includes(action)},
    get rangedFire(){return action==='beam'||moveSkills.includes(action)},
