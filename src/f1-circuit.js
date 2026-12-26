@@ -42,7 +42,7 @@ function makeAsphaltTexture(){
   const tex=new T.CanvasTexture(c)
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.repeat.set(1,94)
+  tex.repeat.set(1,1)
   tex.anisotropy=8
   return tex
 }
@@ -64,7 +64,7 @@ function makeKerbTexture(){
   const tex=new T.CanvasTexture(c)
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.repeat.set(1,165)
+  tex.repeat.set(1,1)
   tex.anisotropy=8
   return tex
 }
@@ -88,12 +88,12 @@ function makeRunoffTexture(){
   const tex=new T.CanvasTexture(c)
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.repeat.set(1,120)
+  tex.repeat.set(1,1)
   tex.anisotropy=8
   return tex
 }
 
-function makeSponsorBarrierTexture(){
+function makeSponsorBarrierTexture(repeatX=1){
   if(typeof document==='undefined')return null
   const c=document.createElement('canvas')
   c.width=512;c.height=64
@@ -116,7 +116,7 @@ function makeSponsorBarrierTexture(){
   const tex=new T.CanvasTexture(c)
   tex.colorSpace=T.SRGBColorSpace
   tex.wrapS=tex.wrapT=T.RepeatWrapping
-  tex.repeat.set(62,1)
+  tex.repeat.set(repeatX,1)
   tex.anisotropy=8
   return tex
 }
@@ -271,7 +271,7 @@ function makeBarrierGeometry(points,rights,offset,yBase,height){
     const p=points[k],r=rights[k]
     const bx=p.x+r.x*offset,bz=p.z+r.z*offset
     pos.push(bx,yBase,bz,bx,yBase+height,bz)
-    const u=dist/34
+    const u=dist/18
     uv.push(u,0,u,1)
     if(i<n){
       const a=i*2,b=a+1,c=a+2,d=a+3
@@ -317,56 +317,63 @@ function buildLuxuryYacht(length=30){
   return g
 }
 
-// Composite cantilevered Grandstand with stepped tiers, steel columns, roof canopy, fascia & spectators
-function buildGrandstand({name,width=148,tiers=6,steelMat,concreteMat,seatMat,roofMat,fasciaMat,bannerMat,crowdColors}){
+// Composite cantilevered Grandstand built from modular destructible bays
+function buildGrandstand({name,width=148,tiers=6,bays=3,steelMat,concreteMat,seatMat,roofMat,fasciaMat,bannerMat,crowdColors}){
   const gs=new T.Group()
   gs.name=name
   const depth=tiers*3.1+4
-  const gsBase=new T.Mesh(new T.BoxGeometry(width,2.2,depth),concreteMat)
-  gsBase.position.set(0,1.1,0);gs.add(gsBase)
-  for(let t=0;t<tiers;t++){
-    const step=new T.Mesh(new T.BoxGeometry(width-4,1.18,2.85),t%2?concreteMat:seatMat)
-    step.position.set(0,2.55+t*1.16,(depth*.42)-t*2.95)
-    gs.add(step)
-  }
-  const cols=Math.max(4,Math.round(width/20))
-  for(let p=0;p<cols;p++){
-    const x=-width*.44+(p/(cols-1))*width*.88
-    const col=new T.Mesh(new T.CylinderGeometry(.40,.46,14.8,8),steelMat)
-    col.position.set(x,7.4,depth*.44);gs.add(col)
-    const brace=new T.Mesh(new T.BoxGeometry(.35,.45,depth*.9),steelMat)
-    brace.position.set(x,14.6,0);brace.rotation.x=.09;gs.add(brace)
-  }
-  const canopy=new T.Mesh(new T.BoxGeometry(width+4,.72,depth+4),roofMat)
-  canopy.position.set(0,15.2,-.8);canopy.rotation.x=.09;canopy.castShadow=true;gs.add(canopy)
-  const fascia=new T.Mesh(new T.BoxGeometry(width+4,1.35,.55),bannerMat||fasciaMat)
-  fascia.position.set(0,14.2,-(depth*.5+2.1));gs.add(fascia)
-
-  // Instanced spectators populating the seating tiers
-  const fansPerTier=Math.floor((width-10)/4.2)
-  const totalFans=fansPerTier*tiers
-  const fanGeo=new T.CapsuleGeometry(.28,.65,4,6)
-  const fanMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.72,metalness:.06})
-  const fans=new T.InstancedMesh(fanGeo,fanMat,totalFans)
+  const bayW=width/bays
+  const bayEntries=[]
   const dummy=new T.Object3D(),colObj=new T.Color()
-  let idx=0
-  for(let t=0;t<tiers;t++){
-    const rowY=3.55+t*1.16
-    const rowZ=(depth*.42)-t*2.95
-    for(let s=0;s<fansPerTier;s++){
-      const jitter=((t*31+s*17)%11-5)*.18
-      const x=-(width-12)*.5+s*4.2+jitter
-      dummy.position.set(x,rowY,rowZ)
-      dummy.scale.set(1,.88+((t+s)%3)*.12,1)
-      dummy.updateMatrix()
-      fans.setMatrixAt(idx,dummy.matrix)
-      colObj.setHex(crowdColors[(t*7+s*13)%crowdColors.length])
-      fans.setColorAt(idx,colObj)
-      idx++
+  for(let b=0;b<bays;b++){
+    const bay=new T.Group()
+    const bx=-width*.5+(b+.5)*bayW
+    bay.position.set(bx,0,0)
+    const gsBase=new T.Mesh(new T.BoxGeometry(bayW-.25,2.2,depth),concreteMat)
+    gsBase.position.set(0,1.1,0);bay.add(gsBase)
+    for(let t=0;t<tiers;t++){
+      const step=new T.Mesh(new T.BoxGeometry(bayW-1.2,1.18,2.85),t%2?concreteMat:seatMat)
+      step.position.set(0,2.55+t*1.16,(depth*.42)-t*2.95)
+      bay.add(step)
     }
+    for(const sx of [-bayW*.36,bayW*.36]){
+      const col=new T.Mesh(new T.CylinderGeometry(.40,.46,14.8,8),steelMat)
+      col.position.set(sx,7.4,depth*.44);bay.add(col)
+      const brace=new T.Mesh(new T.BoxGeometry(.35,.45,depth*.9),steelMat)
+      brace.position.set(sx,14.6,0);brace.rotation.x=.09;bay.add(brace)
+    }
+    const canopy=new T.Mesh(new T.BoxGeometry(bayW+.4,.72,depth+4),roofMat)
+    canopy.position.set(0,15.2,-.8);canopy.rotation.x=.09;canopy.castShadow=true;bay.add(canopy)
+    const fascia=new T.Mesh(new T.BoxGeometry(bayW+.4,1.35,.55),bannerMat||fasciaMat)
+    fascia.position.set(0,14.2,-(depth*.5+2.1));bay.add(fascia)
+
+    const fansPerTier=Math.max(1,Math.floor((bayW-2)/4.2))
+    const totalFans=fansPerTier*tiers
+    const fanGeo=new T.CapsuleGeometry(.28,.65,4,6)
+    const fanMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.72,metalness:.06})
+    const fans=new T.InstancedMesh(fanGeo,fanMat,totalFans)
+    let idx=0
+    for(let t=0;t<tiers;t++){
+      const rowY=3.55+t*1.16
+      const rowZ=(depth*.42)-t*2.95
+      for(let s=0;s<fansPerTier;s++){
+        const jitter=((t*31+s*17+b*7)%11-5)*.16
+        const x=-(bayW-4)*.5+s*4.2+jitter
+        dummy.position.set(x,rowY,rowZ)
+        dummy.scale.set(1,.88+((t+s)%3)*.12,1)
+        dummy.updateMatrix()
+        fans.setMatrixAt(idx,dummy.matrix)
+        colObj.setHex(crowdColors[(t*7+s*13+b*3)%crowdColors.length])
+        fans.setColorAt(idx,colObj)
+        idx++
+      }
+    }
+    fans.computeBoundingSphere()
+    bay.add(fans)
+    gs.add(bay)
+    bayEntries.push({mesh:bay,localX:bx,w:bayW,d:depth,h:16.2})
   }
-  fans.computeBoundingSphere()
-  gs.add(fans)
+  gs.userData.bays=bayEntries
   return gs
 }
 
@@ -377,22 +384,30 @@ function buildCircuitBridge(name,pos,tan,bannerMat,steelMat,goldTrim){
   b.position.set(pos.x,0,pos.z)
   b.rotation.y=Math.atan2(tan.x,tan.z)
   const halfSpan=F1_TRACK_WIDTH*.5+8.5
+  const legs=[]
   for(const s of [-1,1]){
+    const legGrp=new T.Group()
     const leg=new T.Mesh(new T.BoxGeometry(1.6,9.8,2.2),steelMat)
-    leg.position.set(s*halfSpan,4.9,0);leg.castShadow=true;b.add(leg)
+    leg.position.set(s*halfSpan,4.9,0);leg.castShadow=true;legGrp.add(leg)
     const stair=new T.Mesh(new T.BoxGeometry(2.2,9.2,4.4),steelMat)
-    stair.position.set(s*(halfSpan+1.8),4.6,0);b.add(stair)
+    stair.position.set(s*(halfSpan+1.8),4.6,0);legGrp.add(stair)
+    b.add(legGrp)
+    legs.push({side:s,mesh:legGrp,cx:s*(halfSpan+.9)})
   }
+  const spanGrp=new T.Group()
   const deck=new T.Mesh(new T.BoxGeometry(halfSpan*2+2.4,2.8,2.6),steelMat)
-  deck.position.set(0,9.6,0);deck.castShadow=true;b.add(deck)
+  deck.position.set(0,9.6,0);deck.castShadow=true;spanGrp.add(deck)
   for(const faceZ of [-1.36,1.36]){
     const sign=new T.Mesh(new T.PlaneGeometry(halfSpan*2-2,2.2),bannerMat)
     sign.position.set(0,9.6,faceZ)
     if(faceZ<0)sign.rotation.y=PI
-    b.add(sign)
+    spanGrp.add(sign)
   }
   const cap=new T.Mesh(new T.BoxGeometry(halfSpan*2+2.6,.24,2.75),goldTrim)
-  cap.position.set(0,11.1,0);b.add(cap)
+  cap.position.set(0,11.1,0);spanGrp.add(cap)
+  b.add(spanGrp)
+  b.userData.legs=legs
+  b.userData.spanMesh=spanGrp
   return b
 }
 
@@ -420,32 +435,38 @@ export function makeF1Circuit(scene){
   const glassMat=new T.MeshStandardMaterial({color:0x265e88,metalness:.88,roughness:.12})
   const crowdColors=[0xd92626,0xf2c144,0x1f6fe0,0xf0f4f8,0xf08518,0x2eb872,0x222733]
 
-  // 1. Reclaimed Coastal Peninsula Deck, Seawall, Promenade & Entry Causeway from Northstar Pier
+  // 1. Reclaimed Coastal Peninsula Deck (crater-grid destructible!), Seawall & Entry Causeway
   const islandW=bounds.maxX-bounds.minX,islandD=bounds.maxZ-bounds.minZ
   const islandCX=(bounds.minX+bounds.maxX)*.5,islandCZ=(bounds.minZ+bounds.maxZ)*.5
-  const islandDeck=new T.Mesh(new T.BoxGeometry(islandW,5.42,islandD),seawallMat)
-  islandDeck.position.set(islandCX,-2.77,islandCZ)
+  const DECK_GX=32,DECK_GZ=24
+  const cellW=(islandW-4)/DECK_GX,cellD=(islandD-4)/DECK_GZ
+  // Perimeter seawall frame + subdivided peninsula deck so cratered deck cells reveal real open harbor water!
+  const wallN=new T.Mesh(new T.BoxGeometry(islandW,5.42,3),seawallMat);wallN.position.set(islandCX,-2.79,bounds.minZ+1.5)
+  const wallS=new T.Mesh(new T.BoxGeometry(islandW,5.42,3),seawallMat);wallS.position.set(islandCX,-2.79,bounds.maxZ-1.5)
+  const wallW=new T.Mesh(new T.BoxGeometry(3,5.42,islandD),seawallMat);wallW.position.set(bounds.minX+1.5,-2.79,islandCZ)
+  const wallE=new T.Mesh(new T.BoxGeometry(3,5.42,islandD),seawallMat);wallE.position.set(bounds.maxX-1.5,-2.79,islandCZ)
+  root.add(wallN,wallS,wallW,wallE)
+
+  const deckGeo=new T.PlaneGeometry(islandW-4,islandD-4,DECK_GX,DECK_GZ)
+  deckGeo.rotateX(-PI/2)
+  const islandDeck=new T.Mesh(deckGeo,apronMat)
+  islandDeck.position.set(islandCX,-.05,islandCZ)
   islandDeck.receiveShadow=true
   root.add(islandDeck)
 
-  const apronCap=new T.Mesh(new T.PlaneGeometry(islandW-4,islandD-4),apronMat)
-  apronCap.rotation.x=-PI/2
-  apronCap.position.set(islandCX,-.05,islandCZ)
-  apronCap.receiveShadow=true
-  root.add(apronCap)
-
-  // Sculpted green infield turf & outer harbor gravel traps
-  const turf=new T.Mesh(new T.PlaneGeometry(490,310),infieldMat)
-  turf.rotation.x=-PI/2
+  const turfGX=24,turfGZ=16
+  const turfGeo=new T.PlaneGeometry(490,310,turfGX,turfGZ)
+  turfGeo.rotateX(-PI/2)
+  const turf=new T.Mesh(turfGeo,infieldMat)
   turf.position.set(-555,-.03,-1530)
   turf.receiveShadow=true
   root.add(turf)
 
   // Gravel traps outside Turn 1/2 West Cape and Turn 5 Harbor Hairpin
   const gravel1=new T.Mesh(new T.CircleGeometry(58,24),gravelMat)
-  gravel1.rotation.x=-PI/2;gravel1.position.set(-838,-.022,-1395);root.add(gravel1)
+  gravel1.rotation.x=-PI/2;gravel1.position.set(-838,-.015,-1395);root.add(gravel1)
   const gravel2=new T.Mesh(new T.CircleGeometry(54,24),gravelMat)
-  gravel2.rotation.x=-PI/2;gravel2.position.set(-748,-.022,-1735);root.add(gravel2)
+  gravel2.rotation.x=-PI/2;gravel2.position.set(-748,-.015,-1735);root.add(gravel2)
 
   // Coastal harbor seawall coping & white marina promenade railing around the outer perimeter
   const copingMat=new T.MeshStandardMaterial({color:0xdce2ea,roughness:.68,metalness:.1})
@@ -456,44 +477,48 @@ export function makeF1Circuit(scene){
   const railEast=new T.Mesh(new T.BoxGeometry(1.2,.95,islandD),copingMat)
   railEast.position.set(bounds.maxX-1.2,.42,islandCZ);root.add(railEast)
 
-  // Connecting coastal causeway linking Northstar Pier shoreline (-300, -1236) to the F1 paddock
-  const causeway=new T.Mesh(new T.BoxGeometry(92,5.42,96),seawallMat)
-  causeway.position.set(-300,-2.77,-1276)
-  causeway.receiveShadow=true
-  root.add(causeway)
-  const causewayRoad=new T.Mesh(new T.PlaneGeometry(36,96),apronMat)
-  causewayRoad.rotation.x=-PI/2
-  causewayRoad.position.set(-300,-.03,-1276)
-  root.add(causewayRoad)
-  for(const s of [-1,1]){
-    const cwRail=new T.Mesh(new T.BoxGeometry(.8,.95,94),copingMat)
-    cwRail.position.set(-300+s*45,.45,-1276);root.add(cwRail)
+  // Modular 3x3 destructible coastal causeway linking Northstar Pier shoreline (-300, -1236) to the F1 paddock
+  const causewayParts=[]
+  for(let ix=0;ix<3;ix++){
+    for(let iz=0;iz<3;iz++){
+      const sx=92/3,sz=96/3
+      const cx=-300+(ix-1)*sx,cz=-1276+(iz-1)*sz
+      const cwGrp=new T.Group()
+      const slab=new T.Mesh(new T.BoxGeometry(sx,5.42,sz),seawallMat)
+      slab.position.set(cx,-2.79,cz);slab.receiveShadow=true
+      const rd=new T.Mesh(new T.PlaneGeometry(Math.min(36,sx),sz),apronMat)
+      rd.rotation.x=-PI/2;rd.position.set(cx,-.03,cz)
+      cwGrp.add(slab,rd);root.add(cwGrp)
+      causewayParts.push({mesh:cwGrp,minX:cx-sx*.5,maxX:cx+sx*.5,minZ:cz-sz*.5,maxZ:cz+sz*.5,hp:140,maxHp:140,intact:true})
+    }
   }
+  const cwRailL=new T.Mesh(new T.BoxGeometry(.8,.95,94),copingMat);cwRailL.position.set(-345,.45,-1276);root.add(cwRailL)
+  const cwRailR=new T.Mesh(new T.BoxGeometry(.8,.95,94),copingMat);cwRailR.position.set(-255,.45,-1276);root.add(cwRailR)
 
   // 2. Racing Asphalt Ribbon + Paul Ricard Striped Run-Off + FIA Kerbs + Sponsor TecPro Barriers + Catch Fence
   const halfW=F1_TRACK_WIDTH*.5
   const runoffTex=makeRunoffTexture()
   const runoffMat=new T.MeshStandardMaterial({
     color:runoffTex?0xffffff:0x1f4b78,
-    map:runoffTex,
+    ...(runoffTex?{map:runoffTex}:{}),
     roughness:.78,
     metalness:.06,
     polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
   })
-  const innerRunoff=new T.Mesh(makeRibbonGeometry(points,rights,-halfW-7.6,-halfW-2.0,.012,1/18),runoffMat)
-  const outerRunoff=new T.Mesh(makeRibbonGeometry(points,rights,halfW+2.0,halfW+7.6,.012,1/18),runoffMat)
+  const innerRunoff=new T.Mesh(makeRibbonGeometry(points,rights,-halfW-7.6,-halfW-2.0,.010,1/6),runoffMat)
+  const outerRunoff=new T.Mesh(makeRibbonGeometry(points,rights,halfW+2.0,halfW+7.6,.010,1/6),runoffMat)
   innerRunoff.receiveShadow=true;outerRunoff.receiveShadow=true
   root.add(innerRunoff,outerRunoff)
 
   const asphaltTex=makeAsphaltTexture()
   const asphaltMat=new T.MeshStandardMaterial({
     color:asphaltTex?0xffffff:0x22262e,
-    map:asphaltTex,
+    ...(asphaltTex?{map:asphaltTex}:{}),
     roughness:.74,
     metalness:.08,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2
   })
-  const asphaltMesh=new T.Mesh(makeRibbonGeometry(points,rights,-halfW,halfW,.024,1/26),asphaltMat)
+  const asphaltMesh=new T.Mesh(makeRibbonGeometry(points,rights,-halfW,halfW,.032,1/12),asphaltMat)
   asphaltMesh.name='F1 Racing Asphalt'
   asphaltMesh.receiveShadow=true
   root.add(asphaltMesh)
@@ -501,20 +526,20 @@ export function makeF1Circuit(scene){
   const kerbTex=makeKerbTexture()
   const kerbMat=new T.MeshStandardMaterial({
     color:kerbTex?0xffffff:0xd82626,
-    map:kerbTex,
+    ...(kerbTex?{map:kerbTex}:{}),
     roughness:.58,
     metalness:.06,
     polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3
   })
-  const innerKerb=new T.Mesh(makeRibbonGeometry(points,rights,-halfW-2.1,-halfW,.052,1/14),kerbMat)
-  const outerKerb=new T.Mesh(makeRibbonGeometry(points,rights,halfW,halfW+2.1,.052,1/14),kerbMat)
+  const innerKerb=new T.Mesh(makeRibbonGeometry(points,rights,-halfW-2.1,-halfW,.060,1/3.2),kerbMat)
+  const outerKerb=new T.Mesh(makeRibbonGeometry(points,rights,halfW,halfW+2.1,.060,1/3.2),kerbMat)
   root.add(innerKerb,outerKerb)
 
-  // Sponsor-branded TecPro safety barriers + translucent FIA catch fencing
-  const sponsorTex=makeSponsorBarrierTexture()
+  // Sponsor-branded TecPro safety barriers + translucent FIA catch fencing (stored for live segment destruction)
+  const sponsorTex=makeSponsorBarrierTexture(1)
   const sponsorBarrierMat=new T.MeshStandardMaterial({
     color:sponsorTex?0xffffff:0xdce2ec,
-    map:sponsorTex,
+    ...(sponsorTex?{map:sponsorTex}:{}),
     roughness:.48,
     metalness:.18,
     side:T.DoubleSide
@@ -522,50 +547,76 @@ export function makeF1Circuit(scene){
   const catchFenceMat=new T.MeshBasicMaterial({
     color:0x8fa4bc,transparent:true,opacity:.22,side:T.DoubleSide,depthWrite:false
   })
-  root.add(
-    new T.Mesh(makeBarrierGeometry(points,rights,-halfW-7.5,0,1.45),sponsorBarrierMat),
-    new T.Mesh(makeBarrierGeometry(points,rights,halfW+7.5,0,1.45),sponsorBarrierMat),
-    new T.Mesh(makeBarrierGeometry(points,rights,-halfW-7.65,1.45,2.6),catchFenceMat),
-    new T.Mesh(makeBarrierGeometry(points,rights,halfW+7.65,1.45,2.6),catchFenceMat)
-  )
+  const innerBarrier=new T.Mesh(makeBarrierGeometry(points,rights,-halfW-7.5,0,1.45),sponsorBarrierMat)
+  const outerBarrier=new T.Mesh(makeBarrierGeometry(points,rights,halfW+7.5,0,1.45),sponsorBarrierMat)
+  const innerFence=new T.Mesh(makeBarrierGeometry(points,rights,-halfW-7.65,1.45,2.6),catchFenceMat)
+  const outerFence=new T.Mesh(makeBarrierGeometry(points,rights,halfW+7.65,1.45,2.6),catchFenceMat)
+  root.add(innerBarrier,outerBarrier,innerFence,outerFence)
 
-  // Instanced FIA Catch-Fence Posts around the circuit perimeter
+  // Instanced FIA Catch-Fence Posts around the circuit perimeter (tracked per segment for destruction & reset)
   const fencePostCount=130
   const fencePostGeo=new T.CylinderGeometry(.07,.09,4.1,6)
   const fencePosts=new T.InstancedMesh(fencePostGeo,steelMat,fencePostCount*2)
   const dummy=new T.Object3D()
+  const fencePostRecords=[]
   let fpIdx=0
   for(let i=0;i<fencePostCount;i++){
     const k=Math.floor((i/fencePostCount)*points.length)
     const p=points[k],r=rights[k]
     for(const side of [-1,1]){
       const off=side*(halfW+7.7)
-      dummy.position.set(p.x+r.x*off,2.05,p.z+r.z*off)
+      const px=p.x+r.x*off,pz=p.z+r.z*off
+      dummy.position.set(px,2.05,pz)
       dummy.rotation.set(0,0,0)
       dummy.scale.setScalar(1)
       dummy.updateMatrix()
-      fencePosts.setMatrixAt(fpIdx++,dummy.matrix)
+      fencePosts.setMatrixAt(fpIdx,dummy.matrix)
+      fencePostRecords.push({idx:fpIdx,segIdx:k,side,x:px,z:pz,matrix:dummy.matrix.clone()})
+      fpIdx++
     }
   }
   fencePosts.computeBoundingSphere()
   root.add(fencePosts)
 
   // Parallel Pit Lane Asphalt + White Entry/Exit Blend Lines + 6 Marked Pit Stop Boxes
-  const pitLane=new T.Mesh(new T.PlaneGeometry(210,12),asphaltMat)
-  pitLane.rotation.x=-PI/2
-  pitLane.position.set(-395,.020,-1348)
+  const pitAsphaltTex=makeAsphaltTexture()
+  if(pitAsphaltTex)pitAsphaltTex.repeat.set(1,16)
+  const pitAsphaltMat=new T.MeshStandardMaterial({
+    color:pitAsphaltTex?0xffffff:0x22262e,
+    ...(pitAsphaltTex?{map:pitAsphaltTex}:{}),
+    roughness:.74,
+    metalness:.08,
+    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
+  })
+  const pitLane=new T.Mesh(new T.PlaneGeometry(12,210),pitAsphaltMat)
+  pitLane.rotation.set(-PI/2,0,PI/2)
+  pitLane.position.set(-395,.022,-1348)
   pitLane.receiveShadow=true
   root.add(pitLane)
-  const pitWall=new T.Mesh(new T.BoxGeometry(164,1.25,.85),sponsorBarrierMat)
-  pitWall.position.set(-395,.62,-1339)
+  const pitWallTex=makeSponsorBarrierTexture(9)
+  const pitWallMat=new T.MeshStandardMaterial({
+    color:pitWallTex?0xffffff:0xdce2ec,
+    ...(pitWallTex?{map:pitWallTex}:{}),
+    roughness:.48,
+    metalness:.18
+  })
+  const pitWall=new T.Group()
+  const pitWallSections=[]
+  for(let pw=0;pw<4;pw++){
+    const px=-395-61.5+pw*41
+    const sec=new T.Mesh(new T.BoxGeometry(41,1.25,.85),pitWallMat)
+    sec.position.set(px,.62,-1339)
+    pitWall.add(sec)
+    pitWallSections.push({mesh:sec,cx:px,w:41})
+  }
   root.add(pitWall)
   const pitLineMat=new T.MeshBasicMaterial({color:0xf4c44e})
   for(let b=0;b<6;b++){
     const bx=-445+b*20
     const boxMark=new T.Mesh(new T.PlaneGeometry(8.5,.35),pitLineMat)
-    boxMark.rotation.x=-PI/2;boxMark.position.set(bx,.038,-1351.5);root.add(boxMark)
+    boxMark.rotation.x=-PI/2;boxMark.position.set(bx,.048,-1351.5);root.add(boxMark)
     const stopMark=new T.Mesh(new T.PlaneGeometry(.35,4.2),pitLineMat)
-    stopMark.rotation.x=-PI/2;stopMark.position.set(bx-4.2,.038,-1349.5);root.add(stopMark)
+    stopMark.rotation.x=-PI/2;stopMark.position.set(bx-4.2,.048,-1349.5);root.add(stopMark)
   }
 
   // 3. Checkered Start/Finish Strip, 10 Staggered FIA Grid Slots & 5-Red-Light Start Gantry
@@ -577,11 +628,11 @@ export function makeF1Circuit(scene){
   const checkerTex=makeCheckerTexture()
   const checkerStrip=new T.Mesh(
     new T.PlaneGeometry(F1_TRACK_WIDTH-1,4.8),
-    new T.MeshStandardMaterial({color:0xffffff,map:checkerTex,roughness:.56,metalness:.05,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})
+    new T.MeshStandardMaterial({color:0xffffff,...(checkerTex?{map:checkerTex}:{}),roughness:.56,metalness:.05,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})
   )
   checkerStrip.rotation.x=-PI/2
   checkerStrip.rotation.z=Math.atan2(startRight.z,startRight.x)
-  checkerStrip.position.set(startPt.x,.058,startPt.z)
+  checkerStrip.position.set(startPt.x,.072,startPt.z)
   root.add(checkerStrip)
 
   // 10 Staggered FIA Grid Boxes (front line + side brackets)
@@ -593,7 +644,7 @@ export function makeF1Circuit(scene){
     const slot=new T.Group()
     slot.position.set(
       startPt.x-startTan.x*back+startRight.x*lat,
-      .062,
+      .085,
       startPt.z-startTan.z*back+startRight.z*lat
     )
     slot.rotation.y=gridYaw
@@ -608,50 +659,58 @@ export function makeF1Circuit(scene){
 
   // Composite FIA Start/Finish Gantry Bridge with 5 twin red/green start light pods & branded fascia
   const gantryBannerTex=makeBannerTexture('NORTHSTAR GRAND PRIX','STARK MOTORSPORT  ·  CIRCUIT DE LA BAIE')
-  const gantryBannerMat=new T.MeshStandardMaterial({color:gantryBannerTex?0xffffff:0xc91e28,map:gantryBannerTex,roughness:.36,metalness:.28})
+  const gantryBannerMat=new T.MeshStandardMaterial({color:gantryBannerTex?0xffffff:0xc91e28,...(gantryBannerTex?{map:gantryBannerTex}:{}),roughness:.36,metalness:.28})
   const gantry=new T.Group()
   gantry.name='F1 Start Gantry'
   gantry.position.set(startPt.x,0,startPt.z)
   gantry.rotation.y=Math.atan2(startTan.x,startTan.z)
+  const gantryPillars=[]
   for(const s of [-1,1]){
+    const pGrp=new T.Group()
     const pillar=new T.Mesh(new T.BoxGeometry(1.5,11.2,2.0),steelMat)
-    pillar.position.set(s*(halfW+4.8),5.6,0);pillar.castShadow=true;gantry.add(pillar)
+    pillar.position.set(s*(halfW+4.8),5.6,0);pillar.castShadow=true;pGrp.add(pillar)
     const foot=new T.Mesh(new T.BoxGeometry(2.8,1.3,3.2),concreteMat)
-    foot.position.set(s*(halfW+4.8),.65,0);gantry.add(foot)
+    foot.position.set(s*(halfW+4.8),.65,0);pGrp.add(foot)
+    gantry.add(pGrp)
+    gantryPillars.push({side:s,mesh:pGrp})
   }
+  const gantrySpan=new T.Group()
   const span=new T.Mesh(new T.BoxGeometry(F1_TRACK_WIDTH+11.2,2.4,2.3),steelMat)
-  span.position.set(0,10.5,0);span.castShadow=true;gantry.add(span)
+  span.position.set(0,10.5,0);span.castShadow=true;gantrySpan.add(span)
   for(const faceZ of [-1.22,1.22]){
     const bSign=new T.Mesh(new T.PlaneGeometry(F1_TRACK_WIDTH+7.5,1.85),gantryBannerMat)
     bSign.position.set(0,10.55,faceZ)
     if(faceZ<0)bSign.rotation.y=PI
-    gantry.add(bSign)
+    gantrySpan.add(bSign)
   }
   const topTrim=new T.Mesh(new T.BoxGeometry(F1_TRACK_WIDTH+8,.24,2.45),goldTrim)
-  topTrim.position.set(0,11.8,0);gantry.add(topTrim)
+  topTrim.position.set(0,11.8,0);gantrySpan.add(topTrim)
 
   const gantryLights=[]
   for(let l=0;l<5;l++){
     const lx=(l-2)*2.6
     const housing=new T.Mesh(new T.BoxGeometry(1.45,2.25,.92),steelMat)
-    housing.position.set(lx,8.2,0);gantry.add(housing)
+    housing.position.set(lx,8.2,0);gantrySpan.add(housing)
     const bulbMat=new T.MeshStandardMaterial({color:0x2a1416,emissive:0xff1a1a,emissiveIntensity:0,roughness:.22})
     for(const by of [8.55,7.80]){
       const b1=new T.Mesh(new T.SphereGeometry(.32,10,8),bulbMat)
-      b1.position.set(lx,by,-.48);gantry.add(b1)
+      b1.position.set(lx,by,-.48);gantrySpan.add(b1)
       const b2=new T.Mesh(new T.SphereGeometry(.32,10,8),bulbMat)
-      b2.position.set(lx,by,.48);gantry.add(b2)
+      b2.position.set(lx,by,.48);gantrySpan.add(b2)
     }
     gantryLights.push(bulbMat)
   }
+  gantry.add(gantrySpan)
   root.add(gantry)
 
   // 4. Braking Distance Boards (150 / 100 / 50) & DRS Zone Boards
+  const texOpt=(t,em=false)=>t?(em?{map:t,emissiveMap:t}:{map:t}):{}
+  const b150=makeBoardTexture('150'),b100=makeBoardTexture('100'),b50=makeBoardTexture('50'),bDrs=makeBoardTexture('DRS','#0b2418','#3eff8c','#3eff8c')
   const boardMats={
-    '150':new T.MeshStandardMaterial({color:0xffffff,map:makeBoardTexture('150'),roughness:.45}),
-    '100':new T.MeshStandardMaterial({color:0xffffff,map:makeBoardTexture('100'),roughness:.45}),
-    '50':new T.MeshStandardMaterial({color:0xffffff,map:makeBoardTexture('50'),roughness:.45}),
-    'DRS':new T.MeshStandardMaterial({color:0xffffff,map:makeBoardTexture('DRS','#0b2418','#3eff8c','#3eff8c'),roughness:.35})
+    '150':new T.MeshStandardMaterial({color:0xffffff,...texOpt(b150),roughness:.45}),
+    '100':new T.MeshStandardMaterial({color:0xffffff,...texOpt(b100),roughness:.45}),
+    '50':new T.MeshStandardMaterial({color:0xffffff,...texOpt(b50),roughness:.45}),
+    'DRS':new T.MeshStandardMaterial({color:bDrs?0xffffff:0x0b2418,...texOpt(bDrs),roughness:.35})
   }
   const boardGeo=new T.BoxGeometry(2.1,1.65,.18)
   const boardPlacements=[
@@ -666,6 +725,7 @@ export function makeF1Circuit(scene){
     // Braking zone into Marina Sweeper
     {idx:162,side:1,label:'150'},{idx:167,side:1,label:'100'},{idx:172,side:1,label:'50'}
   ]
+  const boardMeshes=[]
   for(const bp of boardPlacements){
     const k=bp.idx%points.length
     const p=points[k],r=rights[k],t=tangents[k]
@@ -674,20 +734,21 @@ export function makeF1Circuit(scene){
     board.position.set(p.x+r.x*off,1.15,p.z+r.z*off)
     board.rotation.y=Math.atan2(-t.x,-t.z)
     root.add(board)
+    boardMeshes.push(board)
   }
 
-  // 5. Three Grandstands (Main Straight, Outer Harbor Hairpin & West Cape) with Instanced Fans
+  // 5. Three Grandstands (Main Straight, Outer Harbor Hairpin & West Cape) with modular destructible bays
   const mainGsBannerTex=makeBannerTexture('NORTHSTAR GRANDSTAND','STARK FORMULA ONE CIRCUIT','#101826','#d8242b')
-  const mainGsBannerMat=new T.MeshStandardMaterial({color:mainGsBannerTex?0xffffff:0xc91e28,map:mainGsBannerTex,roughness:.38})
+  const mainGsBannerMat=new T.MeshStandardMaterial({color:mainGsBannerTex?0xffffff:0xc91e28,...texOpt(mainGsBannerTex),roughness:.38})
   const grandstand=buildGrandstand({
-    name:'F1 Main Grandstand',width:154,tiers:7,
+    name:'F1 Main Grandstand',width:154,tiers:7,bays:4,
     steelMat,concreteMat,seatMat,roofMat,fasciaMat,bannerMat:mainGsBannerMat,crowdColors
   })
   grandstand.position.set(-395,0,-1284)
   root.add(grandstand)
 
   const harborGs=buildGrandstand({
-    name:'F1 Harbor Grandstand',width:96,tiers:5,
+    name:'F1 Harbor Grandstand',width:96,tiers:5,bays:3,
     steelMat,concreteMat,seatMat,roofMat,fasciaMat,bannerMat:mainGsBannerMat,crowdColors
   })
   harborGs.position.set(-660,0,-1768)
@@ -695,60 +756,69 @@ export function makeF1Circuit(scene){
   root.add(harborGs)
 
   const capeGs=buildGrandstand({
-    name:'F1 West Cape Grandstand',width:84,tiers:5,
+    name:'F1 West Cape Grandstand',width:84,tiers:5,bays:3,
     steelMat,concreteMat,seatMat,roofMat,fasciaMat,bannerMat:mainGsBannerMat,crowdColors
   })
   capeGs.position.set(-906,0,-1500)
   capeGs.rotation.y=PI*.5
   root.add(capeGs)
 
-  // 6. Detailed Pit Lane Complex, Podium, Tire Stacks & Race Control Tower with Helipad
+  // 6. Detailed Modular Pit Lane Complex, Podium, Tire Stacks & Race Control Tower with Helipad
   const paddock=new T.Group()
   paddock.name='F1 Pit Complex'
   paddock.position.set(-395,0,-1368)
-  const pitBody=new T.Mesh(new T.BoxGeometry(132,7.2,18),concreteMat)
-  pitBody.position.set(0,3.6,0);pitBody.castShadow=true;paddock.add(pitBody)
-  const vipLounge=new T.Mesh(new T.BoxGeometry(124,4.2,14),glassMat)
-  vipLounge.position.set(0,9.3,-1);paddock.add(vipLounge)
-  const pitRoof=new T.Mesh(new T.BoxGeometry(136,.75,20),steelMat)
-  pitRoof.position.set(0,11.6,0);paddock.add(pitRoof)
-  const pitStripe=new T.Mesh(new T.BoxGeometry(136,.65,20.2),fasciaMat)
-  pitStripe.position.set(0,7.2,0);paddock.add(pitStripe)
   const garageDoorMat=new T.MeshStandardMaterial({color:0x171b22,roughness:.5,metalness:.5})
   const garageGlowMat=new T.MeshBasicMaterial({color:0xd8f4ff})
   const teamColors=[0xd82828,0x1b74e8,0xf28c18,0x22a868,0x7d42e0,0xe6b432]
-  for(let b=0;b<6;b++){
-    const bx=-50+b*20
-    const door=new T.Mesh(new T.BoxGeometry(14,4.4,.5),garageDoorMat)
-    door.position.set(bx,2.2,9.05);paddock.add(door)
-    const stripLight=new T.Mesh(new T.BoxGeometry(13.2,.24,.25),garageGlowMat)
-    stripLight.position.set(bx,4.55,9.18);paddock.add(stripLight)
-    const teamHeader=new T.Mesh(new T.BoxGeometry(15.5,.85,.4),new T.MeshStandardMaterial({color:teamColors[b],roughness:.35,metalness:.45}))
-    teamHeader.position.set(bx,5.4,9.15);paddock.add(teamHeader)
-    // Overhead pneumatic pit gantry arm
-    const boom=new T.Mesh(new T.BoxGeometry(.35,.35,6.5),steelMat)
-    boom.position.set(bx,4.9,12.2);paddock.add(boom)
-  }
-
-  // Winners Podium Balcony protruding toward the Start/Finish straight
-  const podiumDeck=new T.Mesh(new T.BoxGeometry(16,.6,5.5),steelMat)
-  podiumDeck.position.set(54,7.4,11.2);paddock.add(podiumDeck)
-  for(const [sx,sh,sc] of [[0,1.2,0xf0c154],[-2.4,.85,0xd2d8e2],[2.4,.62,0xc47e42]]){
-    const step=new T.Mesh(new T.BoxGeometry(2.1,sh,1.6),new T.MeshStandardMaterial({color:sc,metalness:.65,roughness:.28}))
-    step.position.set(54+sx,7.7+sh*.5,11.5);paddock.add(step)
+  const pitBays=[]
+  for(let pb=0;pb<3;pb++){
+    const bayW=44,bx=(pb-1)*44
+    const bg=new T.Group()
+    const pitBody=new T.Mesh(new T.BoxGeometry(bayW,7.2,18),concreteMat)
+    pitBody.position.set(bx,3.6,0);pitBody.castShadow=true;bg.add(pitBody)
+    const vipLounge=new T.Mesh(new T.BoxGeometry(bayW-2.5,4.2,14),glassMat)
+    vipLounge.position.set(bx,9.3,-1);bg.add(vipLounge)
+    const pitRoof=new T.Mesh(new T.BoxGeometry(bayW+1,.75,20),steelMat)
+    pitRoof.position.set(bx,11.6,0);bg.add(pitRoof)
+    const pitStripe=new T.Mesh(new T.BoxGeometry(bayW+1,.65,20.2),fasciaMat)
+    pitStripe.position.set(bx,7.2,0);bg.add(pitStripe)
+    for(let sub=0;sub<2;sub++){
+      const bIdx=pb*2+sub
+      const gx=-50+bIdx*20
+      const door=new T.Mesh(new T.BoxGeometry(14,4.4,.5),garageDoorMat)
+      door.position.set(gx,2.2,9.05);bg.add(door)
+      const stripLight=new T.Mesh(new T.BoxGeometry(13.2,.24,.25),garageGlowMat)
+      stripLight.position.set(gx,4.55,9.18);bg.add(stripLight)
+      const teamHeader=new T.Mesh(new T.BoxGeometry(15.5,.85,.4),new T.MeshStandardMaterial({color:teamColors[bIdx],roughness:.35,metalness:.45}))
+      teamHeader.position.set(gx,5.4,9.15);bg.add(teamHeader)
+      const boom=new T.Mesh(new T.BoxGeometry(.35,.35,6.5),steelMat)
+      boom.position.set(gx,4.9,12.2);bg.add(boom)
+    }
+    if(pb===2){
+      const podiumDeck=new T.Mesh(new T.BoxGeometry(16,.6,5.5),steelMat)
+      podiumDeck.position.set(54,7.4,11.2);bg.add(podiumDeck)
+      for(const [sx,sh,sc] of [[0,1.2,0xf0c154],[-2.4,.85,0xd2d8e2],[2.4,.62,0xc47e42]]){
+        const step=new T.Mesh(new T.BoxGeometry(2.1,sh,1.6),new T.MeshStandardMaterial({color:sc,metalness:.65,roughness:.28}))
+        step.position.set(54+sx,7.7+sh*.5,11.5);bg.add(step)
+      }
+    }
+    paddock.add(bg)
+    pitBays.push({mesh:bg,cx:-395+bx,w:bayW})
   }
 
   // Tiered Race Control Tower with Observation Glass, Radar Mast & Rooftop Helipad
+  const controlTowerGrp=new T.Group()
   const towerStem=new T.Mesh(new T.BoxGeometry(13,18,13),concreteMat)
-  towerStem.position.set(78,9,0);paddock.add(towerStem)
+  towerStem.position.set(78,9,0);controlTowerGrp.add(towerStem)
   const controlDeck=new T.Mesh(new T.BoxGeometry(17.5,4.8,17.5),glassMat)
-  controlDeck.position.set(78,20.2,0);paddock.add(controlDeck)
+  controlDeck.position.set(78,20.2,0);controlTowerGrp.add(controlDeck)
   const towerCap=new T.Mesh(new T.BoxGeometry(19,.9,19),steelMat)
-  towerCap.position.set(78,23.0,0);paddock.add(towerCap)
+  towerCap.position.set(78,23.0,0);controlTowerGrp.add(towerCap)
   const heliRing=new T.Mesh(new T.RingGeometry(5.6,6.5,24),pitLineMat)
-  heliRing.rotation.x=-PI/2;heliRing.position.set(78,23.52,0);paddock.add(heliRing)
+  heliRing.rotation.x=-PI/2;heliRing.position.set(78,23.52,0);controlTowerGrp.add(heliRing)
   const radarMast=new T.Mesh(new T.CylinderGeometry(.16,.34,8.5,8),steelMat)
-  radarMast.position.set(84.5,27.4,-6.5);paddock.add(radarMast)
+  radarMast.position.set(84.5,27.4,-6.5);controlTowerGrp.add(radarMast)
+  paddock.add(controlTowerGrp)
   root.add(paddock)
 
   // Instanced Pirelli Tire Stacks parked along the Pit Apron
@@ -771,7 +841,7 @@ export function makeF1Circuit(scene){
   // 7. FIA Live Timing Tower + 2 Overhead Sponsor Bridges + 2 Trackside Jumbotron Screens
   const timingTex=makeTimingTowerTexture()
   const timingMat=new T.MeshStandardMaterial({
-    color:0xffffff,map:timingTex,emissive:0xffffff,emissiveMap:timingTex,emissiveIntensity:.65,roughness:.3
+    color:timingTex?0xffffff:0x182230,...texOpt(timingTex,true),emissive:0xffffff,emissiveIntensity:.65,roughness:.3
   })
   const timingTower=new T.Group()
   timingTower.name='F1 Timing Tower'
@@ -787,21 +857,23 @@ export function makeF1Circuit(scene){
   }
   root.add(timingTower)
 
+  const br1Tex=makeBannerTexture('STARK INDUSTRIES','CLEAN ARC ENERGY  ·  ZERO EMISSIONS','#0f1828','#f0c154')
+  const br2Tex=makeBannerTexture('AEGIS GRAND PRIX','COASTAL SPEEDWAY  ·  DRS ZONE','#18121e','#d8242b')
   const bridgeBanner1=new T.MeshStandardMaterial({
-    color:0xffffff,map:makeBannerTexture('STARK INDUSTRIES','CLEAN ARC ENERGY  ·  ZERO EMISSIONS','#0f1828','#f0c154'),roughness:.36
+    color:br1Tex?0xffffff:0x0f1828,...texOpt(br1Tex),roughness:.36
   })
   const bridgeBanner2=new T.MeshStandardMaterial({
-    color:0xffffff,map:makeBannerTexture('AEGIS GRAND PRIX','COASTAL SPEEDWAY  ·  DRS ZONE','#18121e','#d8242b'),roughness:.36
+    color:br2Tex?0xffffff:0x18121e,...texOpt(br2Tex),roughness:.36
   })
-  root.add(
-    buildCircuitBridge('F1 Back Straight Bridge',points[142],tangents[142],bridgeBanner1,steelMat,goldTrim),
-    buildCircuitBridge('F1 Chicane Bridge',points[205],tangents[205],bridgeBanner2,steelMat,goldTrim)
-  )
+  const bridge1=buildCircuitBridge('F1 Back Straight Bridge',points[142],tangents[142],bridgeBanner1,steelMat,goldTrim)
+  const bridge2=buildCircuitBridge('F1 Chicane Bridge',points[205],tangents[205],bridgeBanner2,steelMat,goldTrim)
+  root.add(bridge1,bridge2)
 
   // 2 Giant Trackside LED Jumbotron Screens (West Cape & East Marina)
   const screenMat=new T.MeshStandardMaterial({
-    color:0xffffff,map:gantryBannerTex,emissive:0xffffff,emissiveMap:gantryBannerTex,emissiveIntensity:.75,roughness:.25
+    color:gantryBannerTex?0xffffff:0xc91e28,...texOpt(gantryBannerTex,true),emissive:0xffffff,emissiveIntensity:.75,roughness:.25
   })
+  const jumbos=[]
   for(const [sx,sz,ry] of [[-785,-1435,.78],[-295,-1630,-.65]]){
     const jumbo=new T.Group()
     jumbo.position.set(sx,0,sz);jumbo.rotation.y=ry
@@ -812,6 +884,7 @@ export function makeF1Circuit(scene){
     const face=new T.Mesh(new T.PlaneGeometry(17.6,7.6),screenMat)
     face.position.set(0,13.5,.66);jumbo.add(face)
     root.add(jumbo)
+    jumbos.push({mesh:jumbo,x:sx,z:sz})
   }
 
   // 8. Coastal Harbor Luxury Yachts (moored in the bay outside the F1 seawall) + Instanced Coastal Trees
@@ -1120,7 +1193,23 @@ export function makeF1Circuit(scene){
     if(markerEl)markerEl.textContent=''
   }
 
+  function isCellBroken(x,z){
+    if(x<bounds.minX+2||x>bounds.maxX-2||z<bounds.minZ+2||z>bounds.maxZ-2)return false
+    const ix=Math.floor((x-(bounds.minX+2))/cellW)
+    const iz=Math.floor((z-(bounds.minZ+2))/cellD)
+    if(ix>=0&&ix<DECK_GX&&iz>=0&&iz<DECK_GZ&&brokenDeckCells[iz*DECK_GX+ix])return true
+    return false
+  }
+
   function groundAt(x,z){
+    if(causewayParts.some(c=>!c.intact&&x>=c.minX&&x<=c.maxX&&z>=c.minZ&&z<=c.maxZ))return null
+    if(isCellBroken(x,z))return null
+    for(let i=0;i<brokenTrackSeg.length;i++){
+      if(!brokenTrackSeg[i])continue
+      const p=points[i]
+      const dx=x-p.x,dz=z-p.z
+      if(dx*dx+dz*dz<(halfW+2)*(halfW+2))return null
+    }
     return isOnF1Ground(x,z,bounds,points)?F1_DECK_Y:null
   }
 
@@ -1238,7 +1327,23 @@ export function makeF1Circuit(scene){
     }
   }
 
-  function update(dt,time,pos,camera,{notify,ping,prime,night=0}={}){
+  function update(dt,time,pos,camera,{notify,ping,prime,night=0,onLap,onFinish}={}){
+    // Simulate falling F1 debris chunks with gravity & bounce
+    for(let di=f1Debris.length-1;di>=0;di--){
+      const c=f1Debris[di]
+      c.age+=dt
+      if(c.age>=c.life){root.remove(c.mesh);f1Debris.splice(di,1);continue}
+      c.vy-=26*dt
+      c.mesh.position.x+=c.vx*dt;c.mesh.position.y+=c.vy*dt;c.mesh.position.z+=c.vz*dt
+      c.mesh.rotation.x+=c.rx*dt;c.mesh.rotation.y+=c.ry*dt;c.mesh.rotation.z+=c.rz*dt
+      const fl=groundAt(c.mesh.position.x,c.mesh.position.z)??-5.02
+      if(c.mesh.position.y-c.halfH<fl){
+        c.mesh.position.y=fl+c.halfH
+        c.vy=Math.abs(c.vy)>.9?Math.abs(c.vy)*.28:0
+        c.vx*=.72;c.vz*=.72;c.rx*=.7;c.ry*=.7;c.rz*=.7
+      }
+      if(c.age>c.life-.6){c.mesh.scale.multiplyScalar(Math.max(.85,(c.life-c.age)/.6))}
+    }
     // Light up track floodlights brightly at dusk/night
     pylonGlowMat.emissiveIntensity=.65+night*2.3
     marshalPanelMat.emissive.setHex(race.phase==='countdown'?0xffb824:0x28ff74)
@@ -1291,14 +1396,16 @@ export function makeF1Circuit(scene){
         prime?.(1)
         if(ev.isRecord&&currentLapFrames.length>4)bestLapFrames=[...currentLapFrames]
         currentLapFrames=[]
+        const lapExtra=onLap?.(ev)||''
         const tag=ev.isRecord?'NEW RECORD':'LAP '+ev.lap+'/'+F1_TOTAL_LAPS
-        notify?.(`LAP ${ev.lap-1}   /   ${formatF1Time(ev.lapTime)}   ·   ${tag}`,2.2)
+        notify?.(`LAP ${ev.lap-1}   /   ${formatF1Time(ev.lapTime)}   ·   ${tag}${lapExtra}`,2.2)
       }else if(ev.type==='finish'){
         prime?.(0)
         if(ev.isRecord&&currentLapFrames.length>4)bestLapFrames=[...currentLapFrames]
         currentLapFrames=[]
+        const finishExtra=onFinish?.(ev)||''
         const rec=ev.isRecord?' · NEW TRACK RECORD!':''
-        notify?.(`CHECKERED FLAG · P${ev.position}/4   /   TOTAL ${formatF1Time(ev.totalTime)} · BEST ${formatF1Time(ev.bestLap)}${rec}`,5.5)
+        notify?.(`CHECKERED FLAG · P${ev.position}/4   /   TOTAL ${formatF1Time(ev.totalTime)} · BEST ${formatF1Time(ev.bestLap)}${rec}${finishExtra}`,5.5)
         gateGroup.visible=false
         nextGateMesh.visible=false
         ghostCar.visible=false
@@ -1353,8 +1460,68 @@ export function makeF1Circuit(scene){
     }
   }
 
-  // Solid collision geometry for all Formula 1 barriers, catch fences, pit wall, pit complex,
-  // Race Control Tower, timing tower, grandstands, seawall railings, gantry pillars, bridges & jumbotrons
+  // Solid collision & destructible geometry for all Formula 1 barriers, catch fences, track deck,
+  // pit wall, pit complex, Race Control Tower, timing tower, grandstands, seawall railings, gantry, bridges & jumbotrons
+  const savedIdx={
+    innerBarrier:new Uint32Array(innerBarrier.geometry.index.array),
+    outerBarrier:new Uint32Array(outerBarrier.geometry.index.array),
+    innerFence:new Uint32Array(innerFence.geometry.index.array),
+    outerFence:new Uint32Array(outerFence.geometry.index.array),
+    asphaltMesh:new Uint32Array(asphaltMesh.geometry.index.array),
+    innerKerb:new Uint32Array(innerKerb.geometry.index.array),
+    outerKerb:new Uint32Array(outerKerb.geometry.index.array),
+    innerRunoff:new Uint32Array(innerRunoff.geometry.index.array),
+    outerRunoff:new Uint32Array(outerRunoff.geometry.index.array),
+    islandDeck:new Uint32Array(islandDeck.geometry.index.array),
+    turf:new Uint32Array(turf.geometry.index.array)
+  }
+  const zeroTriSeg=(mesh,seg)=>{
+    const idx=mesh.geometry.index
+    const arr=idx.array
+    const off=seg*6
+    if(off+5<arr.length){
+      arr[off]=arr[off+1]=arr[off+2]=arr[off+3]=arr[off+4]=arr[off+5]=0
+      idx.needsUpdate=true
+    }
+  }
+  const restoreMeshIdx=(mesh,copy)=>{
+    const arr=mesh.geometry.index.array
+    for(let i=0;i<arr.length;i++)arr[i]=copy[i]
+    mesh.geometry.index.needsUpdate=true
+  }
+
+  const brokenTrackSeg=new Uint8Array(points.length)
+  const trackSegHp=new Float32Array(points.length).fill(120)
+  const brokenDeckCells=new Uint8Array(DECK_GX*DECK_GZ)
+  const f1Debris=[]
+  const f1DebrisGeo=new T.BoxGeometry(1,1,1)
+  const f1DebrisMats=new Map()
+  const getF1DebrisMat=hex=>{
+    if(!f1DebrisMats.has(hex))f1DebrisMats.set(hex,new T.MeshStandardMaterial({color:hex,metalness:.35,roughness:.58}))
+    return f1DebrisMats.get(hex)
+  }
+  const spawnF1Debris=(cx,cy,cz,sx,sy,sz,colorHex,hitPt,dirVec,count=4)=>{
+    if(f1Debris.length>90)return
+    const mat=getF1DebrisMat(colorHex)
+    for(let i=0;i<count;i++){
+      const w=Math.max(.45,Math.min(2.4,sx*(.18+Math.random()*.25)))
+      const h=Math.max(.35,Math.min(1.8,sy*(.18+Math.random()*.25)))
+      const d=Math.max(.45,Math.min(2.4,sz*(.18+Math.random()*.25)))
+      const m=new T.Mesh(f1DebrisGeo,mat)
+      m.scale.set(w,h,d)
+      m.position.set(cx+(Math.random()-.5)*Math.min(10,sx*.6),cy+Math.random()*Math.min(8,sy*.6),cz+(Math.random()-.5)*Math.min(10,sz*.6))
+      root.add(m)
+      f1Debris.push({
+        mesh:m,halfH:h*.5,
+        vx:(m.position.x-(hitPt?.x??cx))*.75+(dirVec?.x||0)*8+(Math.random()-.5)*14,
+        vy:4.5+Math.random()*11+(dirVec?.y||0)*5,
+        vz:(m.position.z-(hitPt?.z??cz))*.75+(dirVec?.z||0)*8+(Math.random()-.5)*14,
+        rx:(Math.random()-.5)*8,ry:(Math.random()-.5)*8,rz:(Math.random()-.5)*8,
+        age:0,life:3.6+Math.random()*1.4
+      })
+    }
+  }
+
   const wallSegs=[]
   const wallOff=halfW+7.5,wallH=4.05,wallHalfThick=0.55
   for(let i=0;i<points.length;i++){
@@ -1366,7 +1533,8 @@ export function makeF1Circuit(scene){
       const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz)
       if(len<.01)continue
       wallSegs.push({
-        ax,az,bx,bz,len,
+        ax,az,bx,bz,len,side,segIdx:i,
+        hp:45,maxHp:45,intact:true,
         tx:dx/len,tz:dz/len,
         nx:-dz/len,nz:dx/len,
         minX:Math.min(ax,bx),maxX:Math.max(ax,bx),
@@ -1374,46 +1542,69 @@ export function makeF1Circuit(scene){
       })
     }
   }
-  const solidBoxes=[
-    // Pit lane concrete wall
-    {minX:-477,maxX:-313,minY:0,maxY:1.35,minZ:-1339.5,maxZ:-1338.5},
-    // Pit lane complex building + VIP lounge
-    {minX:-463,maxX:-327,minY:0,maxY:12.1,minZ:-1378,maxZ:-1358},
-    // Race Control Tower + observation deck + helipad cap
-    {minX:-326.5,maxX:-307.5,minY:0,maxY:23.6,minZ:-1377.5,maxZ:-1358.5},
-    // Main Grandstand (south straight, full canopy height)
-    {minX:-474,maxX:-316,minY:0,maxY:16.2,minZ:-1299,maxZ:-1269},
-    // Harbor Grandstand (north straight, full canopy height)
-    {minX:-710,maxX:-610,minY:0,maxY:16.2,minZ:-1780,maxZ:-1756},
-    // West Cape Grandstand (rotated 90°, full canopy height)
-    {minX:-918,maxX:-894,minY:0,maxY:16.2,minZ:-1544,maxZ:-1456},
-    // Live Timing Tower
-    {minX:-515,maxX:-509,minY:0,maxY:24.2,minZ:-1357,maxZ:-1351},
-    // Coastal seawall promenade railings (north, west, east) & causeway side rails
-    {minX:bounds.minX,maxX:bounds.maxX,minY:0,maxY:1.0,minZ:bounds.minZ+0.4,maxZ:bounds.minZ+2.0},
-    {minX:bounds.minX+0.4,maxX:bounds.minX+2.0,minY:0,maxY:1.0,minZ:bounds.minZ,maxZ:bounds.maxZ},
-    {minX:bounds.maxX-2.0,maxX:bounds.maxX-0.4,minY:0,maxY:1.0,minZ:bounds.minZ,maxZ:bounds.maxZ},
-    {minX:-345.6,maxX:-344.4,minY:0,maxY:1.0,minZ:-1323,maxZ:-1229},
-    {minX:-255.6,maxX:-254.4,minY:0,maxY:1.0,minZ:-1323,maxZ:-1229},
-    // Giant trackside LED jumbotron masts & screens
-    {minX:-786,maxX:-784,minY:0,maxY:18.0,minZ:-1436,maxZ:-1434},
-    {minX:-296,maxX:-294,minY:0,maxY:18.0,minZ:-1631,maxZ:-1629}
-  ]
-  // Start/Finish Gantry pillars
-  for(const s of [-1,1]){
-    const gx=startPt.x+startRight.x*s*(halfW+4.8)
-    const gz=startPt.z+startRight.z*s*(halfW+4.8)
-    solidBoxes.push({minX:gx-1.6,maxX:gx+1.6,minY:0,maxY:11.8,minZ:gz-1.6,maxZ:gz+1.6})
+
+  const solidBoxes=[]
+  const addSolid=(box)=>solidBoxes.push({hp:120,maxHp:120,intact:true,color:0xcad1da,...box})
+  // Pit lane concrete wall (4 destructible sections)
+  for(const pw of pitWallSections){
+    addSolid({minX:pw.cx-pw.w*.5,maxX:pw.cx+pw.w*.5,minY:0,maxY:1.35,minZ:-1339.5,maxZ:-1338.5,mesh:pw.mesh,hp:55,color:0xdce2ec})
   }
-  // Overhead Circuit Bridge legs (indices 142 and 205)
-  const bridgeHalfSpan=F1_TRACK_WIDTH*.5+8.5
-  for(const bIdx of [142,205]){
-    const bp=points[bIdx],br=rights[bIdx]
-    for(const s of [-1,1]){
-      const lx=bp.x+br.x*s*(bridgeHalfSpan+0.9)
-      const lz=bp.z+br.z*s*(bridgeHalfSpan+0.9)
-      solidBoxes.push({minX:lx-2.2,maxX:lx+2.2,minY:0,maxY:10.0,minZ:lz-2.2,maxZ:lz+2.2})
+  // Pit lane complex bays + VIP lounge
+  for(const pb of pitBays){
+    addSolid({minX:pb.cx-pb.w*.5,maxX:pb.cx+pb.w*.5,minY:0,maxY:12.1,minZ:-1378,maxZ:-1358,mesh:pb.mesh,hp:135,color:0xcad1da})
+  }
+  // Race Control Tower + observation deck + helipad cap
+  addSolid({minX:-326.5,maxX:-307.5,minY:0,maxY:23.6,minZ:-1377.5,maxZ:-1358.5,mesh:controlTowerGrp,hp:155,color:0xcad1da})
+  // Helper to register rotated Grandstand bays in world AABBs
+  const addGrandstandBays=(gs)=>{
+    const gx=gs.position.x,gz=gs.position.z,ry=gs.rotation.y
+    const c=Math.cos(ry),s=Math.sin(ry)
+    for(const bay of gs.userData.bays){
+      const wx=gx+bay.localX*c,wz=gz-bay.localX*s
+      const hx=Math.abs(c)*(bay.w*.5)+Math.abs(s)*(bay.d*.5)
+      const hz=Math.abs(s)*(bay.w*.5)+Math.abs(c)*(bay.d*.5)
+      addSolid({minX:wx-hx,maxX:wx+hx,minY:0,maxY:bay.h,minZ:wz-hz,maxZ:wz+hz,mesh:bay.mesh,hp:125,color:0xbc1e28})
     }
+  }
+  addGrandstandBays(grandstand)
+  addGrandstandBays(harborGs)
+  addGrandstandBays(capeGs)
+  // Live Timing Tower
+  addSolid({minX:-515,maxX:-509,minY:0,maxY:24.2,minZ:-1357,maxZ:-1351,mesh:timingTower,hp:95,color:0x1b2029})
+  // Coastal seawall promenade railings & causeway side rails
+  addSolid({minX:bounds.minX,maxX:bounds.maxX,minY:0,maxY:1.0,minZ:bounds.minZ+0.4,maxZ:bounds.minZ+2.0,mesh:railNorth,hp:75,color:0xdce2ea})
+  addSolid({minX:bounds.minX+0.4,maxX:bounds.minX+2.0,minY:0,maxY:1.0,minZ:bounds.minZ,maxZ:bounds.maxZ,mesh:railWest,hp:75,color:0xdce2ea})
+  addSolid({minX:bounds.maxX-2.0,maxX:bounds.maxX-0.4,minY:0,maxY:1.0,minZ:bounds.minZ,maxZ:bounds.maxZ,mesh:railEast,hp:75,color:0xdce2ea})
+  addSolid({minX:-345.6,maxX:-344.4,minY:0,maxY:1.0,minZ:-1323,maxZ:-1229,mesh:cwRailL,hp:65,color:0xdce2ea})
+  addSolid({minX:-255.6,maxX:-254.4,minY:0,maxY:1.0,minZ:-1323,maxZ:-1229,mesh:cwRailR,hp:65,color:0xdce2ea})
+  // Giant trackside LED jumbotron masts & screens
+  for(const jb of jumbos){
+    addSolid({minX:jb.x-4,maxX:jb.x+4,minY:0,maxY:18.0,minZ:jb.z-4,maxZ:jb.z+4,mesh:jb.mesh,hp:80,color:0x1b2029})
+  }
+  // Start/Finish Gantry pillars + overhead span
+  for(let gi=0;gi<gantryPillars.length;gi++){
+    const gp=gantryPillars[gi]
+    const gx=startPt.x+startRight.x*gp.side*(halfW+4.8)
+    const gz=startPt.z+startRight.z*gp.side*(halfW+4.8)
+    addSolid({minX:gx-1.8,maxX:gx+1.8,minY:0,maxY:11.8,minZ:gz-1.8,maxZ:gz+1.8,mesh:gp.mesh,hp:95,color:0x1b2029})
+  }
+  addSolid({
+    minX:startPt.x-14,maxX:startPt.x+14,minY:9.2,maxY:12.0,minZ:startPt.z-14,maxZ:startPt.z+14,
+    mesh:gantrySpan,hp:110,color:0x1b2029
+  })
+  // Overhead Circuit Bridges (legs + spans)
+  const bridgeHalfSpan=F1_TRACK_WIDTH*.5+8.5
+  for(const [bIdx,bridgeObj] of [[142,bridge1],[205,bridge2]]){
+    const bp=points[bIdx],br=rights[bIdx]
+    for(const leg of bridgeObj.userData.legs){
+      const lx=bp.x+br.x*leg.side*(bridgeHalfSpan+.9)
+      const lz=bp.z+br.z*leg.side*(bridgeHalfSpan+.9)
+      addSolid({minX:lx-2.2,maxX:lx+2.2,minY:0,maxY:10.0,minZ:lz-2.2,maxZ:lz+2.2,mesh:leg.mesh,hp:95,color:0x1b2029})
+    }
+    addSolid({
+      minX:bp.x-12,maxX:bp.x+12,minY:8.0,maxY:11.3,minZ:bp.z-12,maxZ:bp.z+12,
+      mesh:bridgeObj.userData.spanMesh,hp:110,color:0x1b2029
+    })
   }
 
   const rayMinX=bounds.minX-18,rayMaxX=bounds.maxX+18
@@ -1424,8 +1615,9 @@ export function makeF1Circuit(scene){
        Math.max(o.z,ez)<rayMinZ-r||Math.min(o.z,ez)>rayMaxZ+r||
        (o.y>26+r&&d.y>=0))return null
     let best=null
-    // 1. Check solid building/grandstand/tower/railing/pit-wall AABBs
+    // 1. Check solid intact building/grandstand/tower/railing/pit-wall AABBs
     for(const b of solidBoxes){
+      if(!b.intact)continue
       const minX=b.minX-r,maxX=b.maxX+r,minY=b.minY-r,maxY=b.maxY+r,minZ=b.minZ-r,maxZ=b.maxZ+r
       let tmin=0,tmax=best?best.distance:maxDist
       let nx=0,ny=0,nz=0
@@ -1448,7 +1640,6 @@ export function makeF1Circuit(scene){
       }
       if(tmin<=tmax&&tmin>=0&&tmin<(best?best.distance:maxDist)){
         if(tmin===0&&nx===0&&ny===0&&nz===0){
-          // Origin started inside AABB: return shortest outward face normal
           const dxMin=Math.abs(o.x-minX),dxMax=Math.abs(maxX-o.x)
           const dzMin=Math.abs(o.z-minZ),dzMax=Math.abs(maxZ-o.z)
           const dyMax=Math.abs(maxY-o.y)
@@ -1459,10 +1650,10 @@ export function makeF1Circuit(scene){
           else if(m===dzMin)nz=-1
           else nz=1
         }
-        best={distance:tmin,point:new V(o.x+d.x*tmin,o.y+d.y*tmin,o.z+d.z*tmin),normal:new V(nx,ny,nz),f1Wall:true}
+        best={distance:tmin,point:new V(o.x+d.x*tmin,o.y+d.y*tmin,o.z+d.z*tmin),normal:new V(nx,ny,nz),f1Wall:true,building:true}
       }
     }
-    // 2. Check TecPro safety barriers & catch fencing as watertight 3D oriented boxes (OBBs)
+    // 2. Check intact TecPro safety barriers & catch fencing as watertight 3D oriented boxes (OBBs)
     const thick=wallHalfThick+r
     const segPad=0.65+r*0.5
     const qMinX=Math.min(o.x,ex)-thick-segPad,qMaxX=Math.max(o.x,ex)+thick+segPad
@@ -1471,8 +1662,7 @@ export function makeF1Circuit(scene){
     if(o.y<=yMax||d.y<-1e-5){
       for(let i=0;i<wallSegs.length;i++){
         const s=wallSegs[i]
-        if(s.maxX<qMinX||s.minX>qMaxX||s.maxZ<qMinZ||s.minZ>qMaxZ)continue
-        // Transform ray origin & direction into segment local frame (u along tangent, v along normal, y vertical)
+        if(!s.intact||s.maxX<qMinX||s.minX>qMaxX||s.maxZ<qMinZ||s.minZ>qMaxZ)continue
         const relX=o.x-s.ax,relZ=o.z-s.az
         const oU=relX*s.tx+relZ*s.tz
         const oV=relX*s.nx+relZ*s.nz
@@ -1481,7 +1671,6 @@ export function makeF1Circuit(scene){
         const limit=best?best.distance:maxDist
         let tmin=0,tmax=limit
         let hitAxis=-1,hitSign=0
-        // Slab U (along barrier tangent, overlapped past joints to eliminate corner cracks)
         const uMin=-segPad,uMax=s.len+segPad
         if(Math.abs(dU)<1e-6){
           if(oU<uMin||oU>uMax)continue
@@ -1492,7 +1681,6 @@ export function makeF1Circuit(scene){
           if(t2<tmax)tmax=t2
           if(tmin>tmax)continue
         }
-        // Slab V (across barrier thickness)
         if(Math.abs(dV)<1e-6){
           if(oV<-thick||oV>thick)continue
         }else{
@@ -1502,7 +1690,6 @@ export function makeF1Circuit(scene){
           if(t2<tmax)tmax=t2
           if(tmin>tmax)continue
         }
-        // Slab Y (ground to top of FIA catch fence)
         if(Math.abs(d.y)<1e-6){
           if(o.y<yMin||o.y>yMax)continue
         }else{
@@ -1518,7 +1705,6 @@ export function makeF1Circuit(scene){
           else if(hitAxis===1){nx=s.nx*hitSign;nz=s.nz*hitSign}
           else if(hitAxis===2){ny=hitSign}
           else{
-            // Origin started inside the barrier slab: push out toward the nearer side
             const sideSign=oV>=0?1:-1
             nx=s.nx*sideSign;nz=s.nz*sideSign
           }
@@ -1526,7 +1712,8 @@ export function makeF1Circuit(scene){
             distance:tmin,
             point:new V(o.x+d.x*tmin,o.y+d.y*tmin,o.z+d.z*tmin),
             normal:new V(nx,ny,nz),
-            f1Wall:true
+            f1Wall:true,
+            building:true
           }
         }
       }
@@ -1534,13 +1721,11 @@ export function makeF1Circuit(scene){
     return best
   }
 
-  // Hard positional depenetration so neither Iron Man, Hulkbuster, nor Tony Stark
-  // can clip inside any F1 barrier, catch fence, pit wall, building, or grandstand
   function separate(pos,vel,r=0.45){
     if(pos.x<rayMinX-r||pos.x>rayMaxX+r||pos.z<rayMinZ-r||pos.z>rayMaxZ+r||pos.y>26+r)return false
     let pushed=false
-    // 1. Push out of solid AABBs
     for(const b of solidBoxes){
+      if(!b.intact)continue
       const minX=b.minX-r,maxX=b.maxX+r,minZ=b.minZ-r,maxZ=b.maxZ+r
       if(pos.y>=b.maxY+r||pos.y+1.65<=b.minY)continue
       if(pos.x>minX&&pos.x<maxX&&pos.z>minZ&&pos.z<maxZ){
@@ -1557,7 +1742,6 @@ export function makeF1Circuit(scene){
         pushed=true
       }
     }
-    // 2. Push out of TecPro safety barriers & catch fencing (run up to 2 passes for tight corners)
     const thick=wallHalfThick+r
     const segPad=0.35
     if(pos.y<wallH+r){
@@ -1565,7 +1749,7 @@ export function makeF1Circuit(scene){
         let any=false
         for(let i=0;i<wallSegs.length;i++){
           const s=wallSegs[i]
-          if(pos.x<s.minX-thick-segPad||pos.x>s.maxX+thick+segPad||
+          if(!s.intact||pos.x<s.minX-thick-segPad||pos.x>s.maxX+thick+segPad||
              pos.z<s.minZ-thick-segPad||pos.z>s.maxZ+thick+segPad)continue
           const relX=pos.x-s.ax,relZ=pos.z-s.az
           const u=relX*s.tx+relZ*s.tz
@@ -1589,10 +1773,150 @@ export function makeF1Circuit(scene){
     return pushed
   }
 
+  function craterDeckCells(cx,cz,rad){
+    const cr=Math.max(4,rad)
+    const minIx=Math.max(0,Math.floor((cx-cr-(bounds.minX+2))/cellW))
+    const maxIx=Math.min(DECK_GX-1,Math.floor((cx+cr-(bounds.minX+2))/cellW))
+    const minIz=Math.max(0,Math.floor((cz-cr-(bounds.minZ+2))/cellD))
+    const maxIz=Math.min(DECK_GZ-1,Math.floor((cz+cr-(bounds.minZ+2))/cellD))
+    let broke=0
+    for(let iz=minIz;iz<=maxIz;iz++){
+      for(let ix=minIx;ix<=maxIx;ix++){
+        const cellCX=bounds.minX+2+(ix+.5)*cellW
+        const cellCZ=bounds.minZ+2+(iz+.5)*cellD
+        if(Math.hypot(cellCX-cx,cellCZ-cz)>cr+Math.max(cellW,cellD)*.42)continue
+        const ci=iz*DECK_GX+ix
+        if(!brokenDeckCells[ci]){
+          brokenDeckCells[ci]=1
+          zeroTriSeg(islandDeck,ci)
+          broke++
+        }
+      }
+    }
+    const tW=490/turfGX,tD=310/turfGZ,tX0=-555-245,tZ0=-1530-155
+    const tMinX=Math.max(0,Math.floor((cx-cr-tX0)/tW)),tMaxX=Math.min(turfGX-1,Math.floor((cx+cr-tX0)/tW))
+    const tMinZ=Math.max(0,Math.floor((cz-cr-tZ0)/tD)),tMaxZ=Math.min(turfGZ-1,Math.floor((cz+cr-tZ0)/tD))
+    for(let tz=tMinZ;tz<=tMaxZ;tz++){
+      for(let tx=tMinX;tx<=tMaxX;tx++){
+        if(Math.hypot(tX0+(tx+.5)*tW-cx,tZ0+(tz+.5)*tD-cz)<=cr+tW*.45)zeroTriSeg(turf,tz*turfGX+tx)
+      }
+    }
+    return broke
+  }
+
+  function damage(point,radius,amount,dirVec){
+    if(!point)return 0
+    if(point.x<rayMinX-radius||point.x>rayMaxX+radius||point.z<rayMinZ-radius||point.z>rayMaxZ+radius)return 0
+    let hits=0
+    const rad=Math.max(.8,radius)
+    const dmgAmt=Math.max(12,amount>0?amount:radius*9)
+    // 1. Damage modular grandstands, pit complex, control tower, timing tower, bridges, gantry & walls
+    for(const b of solidBoxes){
+      if(!b.intact)continue
+      const cx=Math.max(b.minX,Math.min(point.x,b.maxX))
+      const cy=Math.max(b.minY,Math.min(point.y,b.maxY))
+      const cz=Math.max(b.minZ,Math.min(point.z,b.maxZ))
+      const dSq=(point.x-cx)**2+(point.y-cy)**2+(point.z-cz)**2
+      if(dSq>rad*rad)continue
+      b.hp-=dmgAmt*(1-.4*(Math.sqrt(dSq)/rad))
+      hits++
+      if(b.hp<=0){
+        b.intact=false
+        if(b.mesh)b.mesh.visible=false
+        spawnF1Debris((b.minX+b.maxX)*.5,(b.minY+b.maxY)*.5,(b.minZ+b.maxZ)*.5,b.maxX-b.minX,b.maxY-b.minY,b.maxZ-b.minZ,b.color,point,dirVec,5)
+      }
+    }
+    // 2. Damage individual TecPro barrier & FIA catch fence segments
+    let fenceUpdated=false
+    for(const s of wallSegs){
+      if(!s.intact||point.y>wallH+rad)continue
+      const mx=(s.ax+s.bx)*.5,mz=(s.az+s.bz)*.5
+      const dSq=(point.x-mx)**2+(point.z-mz)**2
+      if(dSq>(rad+s.len*.5)**2)continue
+      s.hp-=dmgAmt
+      hits++
+      if(s.hp<=0){
+        s.intact=false
+        zeroTriSeg(s.side<0?innerBarrier:outerBarrier,s.segIdx)
+        zeroTriSeg(s.side<0?innerFence:outerFence,s.segIdx)
+        for(const fp of fencePostRecords){
+          if(fp.side===s.side&&Math.abs(fp.segIdx-s.segIdx)<=1){
+            dummy.position.set(fp.x,-50,fp.z);dummy.scale.setScalar(0);dummy.updateMatrix()
+            fencePosts.setMatrixAt(fp.idx,dummy.matrix)
+            fenceUpdated=true
+          }
+        }
+        spawnF1Debris(mx,1.2,mz,4.5,1.8,1.5,0xd82626,point,dirVec,3)
+      }
+    }
+    if(fenceUpdated)fencePosts.instanceMatrix.needsUpdate=true
+    // 3. Damage track segments & open peninsula/causeway holes
+    if(point.y<10){
+      for(let i=0;i<points.length;i++){
+        if(brokenTrackSeg[i])continue
+        const p=points[i]
+        const dist=Math.hypot(point.x-p.x,point.z-p.z)
+        if(dist>rad+5.5)continue
+        trackSegHp[i]-=dmgAmt*(dist<rad?.95:.55)
+        hits++
+        if(trackSegHp[i]<=0){
+          brokenTrackSeg[i]=1
+          zeroTriSeg(asphaltMesh,i)
+          zeroTriSeg(innerKerb,i)
+          zeroTriSeg(outerKerb,i)
+          zeroTriSeg(innerRunoff,i)
+          zeroTriSeg(outerRunoff,i)
+          craterDeckCells(p.x,p.z,Math.max(rad,9))
+          spawnF1Debris(p.x,.4,p.z,10,1.2,10,0x272e38,point,dirVec,4)
+        }
+      }
+      if(rad>=8&&dmgAmt>=45){
+        hits+=craterDeckCells(point.x,point.z,rad*.75)
+      }
+      for(const cw of causewayParts){
+        if(!cw.intact)continue
+        const cx=Math.max(cw.minX,Math.min(point.x,cw.maxX)),cz=Math.max(cw.minZ,Math.min(point.z,cw.maxZ))
+        if((point.x-cx)**2+(point.z-cz)**2<=rad*rad){
+          cw.hp-=dmgAmt;hits++
+          if(cw.hp<=0){
+            cw.intact=false;cw.mesh.visible=false
+            spawnF1Debris((cw.minX+cw.maxX)*.5,0,(cw.minZ+cw.maxZ)*.5,18,2,18,0x6d7582,point,dirVec,4)
+          }
+        }
+      }
+    }
+    return hits
+  }
+
+  function reset(){
+    clear()
+    parkCarOnGrid()
+    for(const b of solidBoxes){b.intact=true;b.hp=b.maxHp;if(b.mesh)b.mesh.visible=true}
+    for(const s of wallSegs){s.intact=true;s.hp=s.maxHp}
+    for(const cw of causewayParts){cw.intact=true;cw.hp=cw.maxHp;cw.mesh.visible=true}
+    brokenTrackSeg.fill(0);trackSegHp.fill(120);brokenDeckCells.fill(0)
+    restoreMeshIdx(innerBarrier,savedIdx.innerBarrier)
+    restoreMeshIdx(outerBarrier,savedIdx.outerBarrier)
+    restoreMeshIdx(innerFence,savedIdx.innerFence)
+    restoreMeshIdx(outerFence,savedIdx.outerFence)
+    restoreMeshIdx(asphaltMesh,savedIdx.asphaltMesh)
+    restoreMeshIdx(innerKerb,savedIdx.innerKerb)
+    restoreMeshIdx(outerKerb,savedIdx.outerKerb)
+    restoreMeshIdx(innerRunoff,savedIdx.innerRunoff)
+    restoreMeshIdx(outerRunoff,savedIdx.outerRunoff)
+    restoreMeshIdx(islandDeck,savedIdx.islandDeck)
+    restoreMeshIdx(turf,savedIdx.turf)
+    for(const fp of fencePostRecords)fencePosts.setMatrixAt(fp.idx,fp.matrix)
+    fencePosts.instanceMatrix.needsUpdate=true
+    for(const bm of boardMeshes)bm.visible=true
+    for(const c of f1Debris)root.remove(c.mesh)
+    f1Debris.length=0
+  }
+
   return {
     root,bounds,points,tangents,rights,checkpoints,length,
     playerCarRig,
-    startGridPose,nearGrid,nearCar,startRace,clear,groundAt,update,ray,separate,
+    startGridPose,nearGrid,nearCar,startRace,clear,reset,groundAt,update,ray,separate,damage,
     enterCar,exitCar,updateCar,toggleCameraMode,resetCarToTrack,parkCarOnGrid,
     get driving(){return driving},
     get camMode(){return camMode},

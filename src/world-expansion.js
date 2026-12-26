@@ -115,6 +115,7 @@ function makeStarkSignTexture(){
   ctx.fillText('STARK',256,66)
   const tex=new T.CanvasTexture(canvas)
   tex.colorSpace=T.SRGBColorSpace
+  tex.anisotropy=8
   return tex
 }
 
@@ -148,6 +149,7 @@ function makeTowerGlassTexture(){
   tex.wrapS=tex.wrapT=T.RepeatWrapping
   tex.repeat.set(2,3)
   tex.colorSpace=T.SRGBColorSpace
+  tex.anisotropy=8
   return tex
 }
 
@@ -183,6 +185,7 @@ function makeStarkScreenTexture(){
   ctx.fillRect(202,210,185,10)
   const tex=new T.CanvasTexture(canvas)
   tex.colorSpace=T.SRGBColorSpace
+  tex.anisotropy=8
   return tex
 }
 
@@ -218,7 +221,7 @@ export function createWorldExpansion(scene,{
   const foliage=new T.MeshStandardMaterial({color:0x2e6f46,metalness:.05,roughness:.8})
   const glassTex=makeTowerGlassTexture()
   const curtainGlass=new T.MeshStandardMaterial({
-    color:0x78b8e0,map:glassTex||undefined,emissive:0x1d4d6e,emissiveMap:glassTex||undefined,
+    color:0x78b8e0,...(glassTex?{map:glassTex,emissiveMap:glassTex}:{}),emissive:0x1d4d6e,
     emissiveIntensity:.55,metalness:.78,roughness:.14
   })
   const glassPane=new T.MeshStandardMaterial({color:0x8ad0f8,metalness:.85,roughness:.08,transparent:true,opacity:.34})
@@ -236,11 +239,11 @@ export function createWorldExpansion(scene,{
     distortion:0.009,fresnelPower:2.8,baseColor:0x0a2e46,tintColor:0x9ee8ff,opacity:0.95,isSoftwareGl:isSoftGl
   })
   const penthouseFloorReflector=createPlanarReflector({
-    width:384,height:216,yLevel:WORLD_LANDMARKS.penthouse.y+0.025,maxDistance:75,updateHz:24,
+    width:384,height:216,yLevel:WORLD_LANDMARKS.penthouse.y+0.016,maxDistance:75,updateHz:24,
     distortion:0.0012,fresnelPower:3.4,baseColor:0x0c131d,tintColor:0xcfe8ff,opacity:0.30,isSoftwareGl:isSoftGl
   })
   const lakeReflector=createPlanarReflector({
-    width:512,height:288,yLevel:1.69,maxDistance:320,updateHz:24,
+    width:512,height:288,yLevel:1.71,maxDistance:320,updateHz:24,
     distortion:0.004,fresnelPower:3.2,baseColor:0x103652,tintColor:0xb8f2ff,opacity:0.86,isSoftwareGl:isSoftGl
   })
   const plazaPoolMeshes=[]
@@ -254,44 +257,125 @@ export function createWorldExpansion(scene,{
   tower.name='Stark Tower Monumental Skyscraper'
   tower.position.set(ph.x,0,ph.z)
 
-  // Waterfront island podium & seawall anchored into the East River seabed
-  const seabedBase=new T.Mesh(new T.BoxGeometry(68,7.0,68),darkMetal)
-  seabedBase.position.y=-2.3
-  const plazaDeck=new T.Mesh(new T.BoxGeometry(64,1.0,64),marbleLight)
-  plazaDeck.position.y=0.7
-  // Glowing waterfront perimeter edge strips
-  for(const s of [-1,1]){
-    const edgeZ=new T.Mesh(new T.BoxGeometry(64.4,.35,.4),cyanGlow)
-    edgeZ.position.set(0,1.05,s*32.1)
-    const edgeX=new T.Mesh(new T.BoxGeometry(.4,.35,64.4),cyanGlow)
-    edgeX.position.set(s*32.1,1.05,0)
-    tower.add(edgeZ,edgeX)
+  // Destructible geometry & debris registry for Stark Tower, Penthouse, Plaza, and Roxxon
+  const structParts=[]
+  const debrisChunks=[]
+  const debrisGeo=new T.BoxGeometry(1,1,1)
+  const debrisMats=new Map()
+  const getDebrisMat=hex=>{
+    if(!debrisMats.has(hex)){
+      debrisMats.set(hex,new T.MeshStandardMaterial({color:hex,metalness:.45,roughness:.48}))
+    }
+    return debrisMats.get(hex)
   }
-  // Grand Walk-In Plaza Lobby Atrium Building (y = 1.2 -> 18.2, open entrance on South +Z!)
-  const lobbyFloor=new T.Mesh(new T.BoxGeometry(49,.35,45),marbleLight)
-  lobbyFloor.position.y=1.025;lobbyFloor.receiveShadow=true
-  // Dark marble runner carpet & brass inlays from main south entrance to reception
+  const addPart=({id,mesh,cx,cy,cz,sx,sy,sz,hp=80,color=0x78b8e0,noSeparate=false,walkable=false,floorKind=null,onDestroy=null})=>{
+    const hx=sx*.5,hy=sy*.5,hz=sz*.5
+    const part={
+      id,mesh,
+      minX:cx-hx,maxX:cx+hx,minY:cy-hy,maxY:cy+hy,minZ:cz-hz,maxZ:cz+hz,
+      cx,cy,cz,sx,sy,sz,
+      hp,maxHp:hp,intact:true,color,noSeparate,walkable,floorKind,onDestroy
+    }
+    structParts.push(part)
+    return part
+  }
+  const spawnPartDebris=(part,hitCenter,dirVec,count=4)=>{
+    if(debrisChunks.length>90)return
+    const mat=getDebrisMat(part.color)
+    for(let i=0;i<count;i++){
+      const w=max(.45,min(2.2,part.sx*(.22+Math.random()*.28)))
+      const h=max(.35,min(1.8,part.sy*(.2+Math.random()*.26)))
+      const d=max(.45,min(2.2,part.sz*(.22+Math.random()*.28)))
+      const m=new T.Mesh(debrisGeo,mat)
+      m.scale.set(w,h,d)
+      const px=part.minX+Math.random()*part.sx
+      const py=part.minY+Math.random()*part.sy
+      const pz=part.minZ+Math.random()*part.sz
+      m.position.set(px,py,pz)
+      cityGroup.add(m)
+      const outX=px-(hitCenter?.x??part.cx)+(dirVec?.x||0)*8+(Math.random()-.5)*14
+      const outZ=pz-(hitCenter?.z??part.cz)+(dirVec?.z||0)*8+(Math.random()-.5)*14
+      debrisChunks.push({
+        mesh:m,halfH:h*.5,
+        vx:outX*.65,vy:4+Math.random()*11+(dirVec?.y||0)*6,vz:outZ*.65,
+        rx:(Math.random()-.5)*8,ry:(Math.random()-.5)*8,rz:(Math.random()-.5)*8,
+        age:0,life:3.6+Math.random()*1.4
+      })
+    }
+  }
+
+  // Waterfront seawall perimeter frame & deep riverbed (so blowing plazaDeck slabs opens real water holes!)
+  for(const sz of [-1,1]){
+    const edgeWall=new T.Mesh(new T.BoxGeometry(68,6.6,2.2),darkMetal)
+    edgeWall.position.set(0,-2.2,sz*33)
+    tower.add(edgeWall)
+    const edgeZ=new T.Mesh(new T.BoxGeometry(64.4,.35,.4),cyanGlow)
+    edgeZ.position.set(0,1.05,sz*32.1)
+    tower.add(edgeZ)
+  }
+  for(const sx of [-1,1]){
+    const edgeWall=new T.Mesh(new T.BoxGeometry(2.2,6.6,64),darkMetal)
+    edgeWall.position.set(sx*33,-2.2,0)
+    tower.add(edgeWall)
+    const edgeX=new T.Mesh(new T.BoxGeometry(.4,.35,64.4),cyanGlow)
+    edgeX.position.set(sx*32.1,1.05,0)
+    tower.add(edgeX)
+  }
+  // Modular 4x4 destructible Plaza Deck slabs (64 x 1 x 64)
+  for(let ix=0;ix<4;ix++){
+    for(let iz=0;iz<4;iz++){
+      const lx=-24+ix*16,lz=-24+iz*16
+      const slab=new T.Mesh(new T.BoxGeometry(16,1.0,16),marbleLight)
+      slab.position.set(lx,.7,lz)
+      slab.receiveShadow=true
+      tower.add(slab)
+      addPart({id:`plaza_slab_${ix}_${iz}`,mesh:slab,cx:ph.x+lx,cy:.7,cz:ph.z+lz,sx:16,sy:1.0,sz:16,hp:115,color:0xdce4ee,noSeparate:true,walkable:true,floorKind:'plaza'})
+    }
+  }
+  // Grand Walk-In Plaza Lobby Atrium Building (y = 1.24 -> 18.2, modular destructible floor & walls!)
+  const lobbyFloorExtras=new T.Group()
   const lobbyRunner=new T.Mesh(new T.BoxGeometry(10.5,.04,36),marble)
-  lobbyRunner.position.set(0,1.21,3)
-  tower.add(lobbyFloor,lobbyRunner)
+  lobbyRunner.position.set(0,1.26,3)
+  lobbyFloorExtras.add(lobbyRunner)
   for(const sx of [-5.4,5.4]){
     const runnerTrim=new T.Mesh(new T.BoxGeometry(.16,.05,36),cyanGlow)
-    runnerTrim.position.set(sx,1.22,3)
-    tower.add(runnerTrim)
+    runnerTrim.position.set(sx,1.27,3)
+    lobbyFloorExtras.add(runnerTrim)
   }
   for(let lz=-16;lz<=18;lz+=6.5){
     const brassStrip=new T.Mesh(new T.BoxGeometry(44,.03,.1),brassMat)
-    brassStrip.position.set(0,1.21,lz)
-    tower.add(brassStrip)
+    brassStrip.position.set(0,1.255,lz)
+    lobbyFloorExtras.add(brassStrip)
+  }
+  tower.add(lobbyFloorExtras)
+  const lfW=49/3,lfD=45/3
+  for(let ix=0;ix<3;ix++){
+    for(let iz=0;iz<3;iz++){
+      const lx=(ix-1)*lfW,lz=(iz-1)*lfD
+      const lSlab=new T.Mesh(new T.BoxGeometry(lfW,.35,lfD),marbleLight)
+      lSlab.position.set(lx,1.065,lz);lSlab.receiveShadow=true
+      tower.add(lSlab)
+      const hideExtras=(ix===1)?()=>{lobbyFloorExtras.visible=false}:null
+      addPart({id:`lobby_floor_${ix}_${iz}`,mesh:lSlab,cx:ph.x+lx,cy:1.065,cz:ph.z+lz,sx:lfW,sy:.35,sz:lfD,hp:90,color:0xe8eef5,noSeparate:true,walkable:true,floorKind:'lobby',onDestroy:hideExtras})
+    }
   }
 
-  // Transparent perimeter glass curtain walls (North, East, West + South flanking open entry portal!)
-  const lGlassN=new T.Mesh(new T.BoxGeometry(47.4,16.4,.28),glassPane)
-  lGlassN.position.set(0,9.7,-21.8)
-  const lGlassW=new T.Mesh(new T.BoxGeometry(.28,16.4,43.8),glassPane)
-  lGlassW.position.set(-23.8,9.7,0)
-  const lGlassE=new T.Mesh(new T.BoxGeometry(.28,16.4,43.8),glassPane)
-  lGlassE.position.set(23.8,9.7,0)
+  // Modular destructible perimeter glass curtain walls (North, East, West + South flanking open entry portal!)
+  for(let bi=0;bi<4;bi++){
+    const bw=47.4/4,bx=-23.7+(bi+.5)*bw
+    const pane=new T.Mesh(new T.BoxGeometry(bw-.04,16.4,.28),glassPane)
+    pane.position.set(bx,9.7,-21.8);tower.add(pane)
+    addPart({id:`lobby_glass_n_${bi}`,mesh:pane,cx:ph.x+bx,cy:9.7,cz:ph.z-21.8,sx:bw,sy:16.4,sz:.5,hp:42,color:0x8ad0f8})
+  }
+  for(let bi=0;bi<3;bi++){
+    const bd=43.8/3,bz=-21.9+(bi+.5)*bd
+    const paneW=new T.Mesh(new T.BoxGeometry(.28,16.4,bd-.04),glassPane)
+    paneW.position.set(-23.8,9.7,bz);tower.add(paneW)
+    addPart({id:`lobby_glass_w_${bi}`,mesh:paneW,cx:ph.x-23.8,cy:9.7,cz:ph.z+bz,sx:.5,sy:16.4,sz:bd,hp:42,color:0x8ad0f8})
+    const paneE=new T.Mesh(new T.BoxGeometry(.28,16.4,bd-.04),glassPane)
+    paneE.position.set(23.8,9.7,bz);tower.add(paneE)
+    addPart({id:`lobby_glass_e_${bi}`,mesh:paneE,cx:ph.x+23.8,cy:9.7,cz:ph.z+bz,sx:.5,sy:16.4,sz:bd,hp:42,color:0x8ad0f8})
+  }
   // South wall split around a grand 15m wide x 8.4m tall open entrance portal!
   const lGlassSL=new T.Mesh(new T.BoxGeometry(16.2,16.4,.28),glassPane)
   lGlassSL.position.set(-15.7,9.7,21.8)
@@ -299,7 +383,10 @@ export function createWorldExpansion(scene,{
   lGlassSR.position.set(15.7,9.7,21.8)
   const lGlassSTop=new T.Mesh(new T.BoxGeometry(15.4,7.8,.28),glassPane)
   lGlassSTop.position.set(0,13.9,21.8)
-  tower.add(lGlassN,lGlassW,lGlassE,lGlassSL,lGlassSR,lGlassSTop)
+  tower.add(lGlassSL,lGlassSR,lGlassSTop)
+  addPart({id:'lobby_glass_sl',mesh:lGlassSL,cx:ph.x-15.7,cy:9.7,cz:ph.z+21.8,sx:16.2,sy:16.4,sz:.5,hp:45,color:0x8ad0f8})
+  addPart({id:'lobby_glass_sr',mesh:lGlassSR,cx:ph.x+15.7,cy:9.7,cz:ph.z+21.8,sx:16.2,sy:16.4,sz:.5,hp:45,color:0x8ad0f8})
+  addPart({id:'lobby_glass_stop',mesh:lGlassSTop,cx:ph.x,cy:13.9,cz:ph.z+21.8,sx:15.4,sy:7.8,sz:.5,hp:45,color:0x8ad0f8})
 
   // Architectural steel mullions & horizontal transom rings around the atrium
   for(let mx=-24;mx<=24;mx+=8){
@@ -339,6 +426,7 @@ export function createWorldExpansion(scene,{
       const colGlow=new T.Mesh(new T.BoxGeometry(.32,16.2,.32),cyanGlow)
       colGlow.position.set(sx*24.9,9.6,sz*22.9)
       tower.add(col,colGlow)
+      addPart({id:`lobby_col_${sx}_${sz}`,mesh:col,cx:ph.x+sx*23.8,cy:9.8,cz:ph.z+sz*21.8,sx:2.6,sy:17.2,sz:2.6,hp:105,color:0x607084,onDestroy:()=>{colGlow.visible=false}})
     }
   }
 
@@ -346,27 +434,31 @@ export function createWorldExpansion(scene,{
   const doorJambL=new T.Mesh(new T.BoxGeometry(.85,8.6,1.1),brassMat);doorJambL.position.set(-7.6,5.6,21.8)
   const doorJambR=doorJambL.clone();doorJambR.position.x=7.6
   const doorHeader=new T.Mesh(new T.BoxGeometry(16.2,.85,1.2),steelLight);doorHeader.position.set(0,9.8,21.8)
+  const canopyGroup=new T.Group()
   const lobbyCanopy=new T.Mesh(new T.BoxGeometry(24,1.0,10.5),steel)
   lobbyCanopy.position.set(0,8.9,26.8)
   const canopyRim=new T.Mesh(new T.BoxGeometry(24.2,.18,10.7),cyanGlow)
   canopyRim.position.set(0,8.42,26.8)
   const canopyDownA=new T.Mesh(new T.BoxGeometry(18,.08,1.2),warmGlow);canopyDownA.position.set(0,8.38,25.2)
   const canopyDownB=canopyDownA.clone();canopyDownB.position.z=28.8
+  canopyGroup.add(lobbyCanopy,canopyRim,canopyDownA,canopyDownB)
   // Canopy diagonal tie-rods anchoring up into the facade
   for(const sx of [-9,9]){
     const rod=new T.Mesh(new T.CylinderGeometry(.12,.12,7.6,8),steelLight)
     rod.position.set(sx,11.9,25.4);rod.rotation.x=-.72
-    tower.add(rod)
+    canopyGroup.add(rod)
     const canopyCol=new T.Mesh(new T.CylinderGeometry(.42,.52,7.6,12),steelLight)
     canopyCol.position.set(sx,4.9,30.2)
     tower.add(canopyCol)
+    addPart({id:`lobby_canopy_col_${sx}`,mesh:canopyCol,cx:ph.x+sx,cy:4.9,cz:ph.z+30.2,sx:1.0,sy:7.6,sz:1.0,hp:65,color:0x9eb0c4})
   }
   const lobbySignTex=makeStarkSignTexture()
   if(lobbySignTex){
     const lSign=new T.Mesh(new T.PlaneGeometry(14,2.8),new T.MeshBasicMaterial({map:lobbySignTex}))
     lSign.position.set(0,11.4,22.5)
-    tower.add(lSign)
+    canopyGroup.add(lSign)
   }
+  addPart({id:'lobby_canopy',mesh:canopyGroup,cx:ph.x,cy:8.9,cz:ph.z+26.8,sx:24,sy:1.2,sz:10.5,hp:75,color:0x607084})
   // Exterior granite approach steps & chrome bollards
   for(let si=0;si<3;si++){
     const stp=new T.Mesh(new T.BoxGeometry(22+si*2.2,.18,2.4),marbleLight)
@@ -381,7 +473,7 @@ export function createWorldExpansion(scene,{
     bCap.position.set(bx,2.32,30.8)
     tower.add(bollard,bCap)
   }
-  tower.add(doorJambL,doorJambR,doorHeader,lobbyCanopy,canopyRim,canopyDownA,canopyDownB)
+  tower.add(doorJambL,doorJambR,doorHeader,canopyGroup)
 
   // Podium crown slab + coffered ceiling + 3-tier sculptural Arc Halo chandelier
   const podiumCrown=new T.Mesh(new T.BoxGeometry(50.5,1.8,46.5),steelLight)
@@ -389,6 +481,7 @@ export function createWorldExpansion(scene,{
   const lobbyCeiling=new T.Mesh(new T.BoxGeometry(47.2,.3,43.2),darkMetal)
   lobbyCeiling.position.y=17.4
   tower.add(podiumCrown,lobbyCeiling)
+  addPart({id:'lobby_crown',mesh:podiumCrown,cx:ph.x,cy:18.2,cz:ph.z,sx:50.5,sy:1.8,sz:46.5,hp:135,color:0x9eb0c4,noSeparate:true})
   for(let rx=-18;rx<=18;rx+=9){
     const cRib=new T.Mesh(new T.BoxGeometry(.48,.55,42),steel)
     cRib.position.set(rx,17.0,0)
@@ -420,6 +513,7 @@ export function createWorldExpansion(scene,{
   }
   recDesk.add(recBody,recTop,recCove,recGlobe,recRing)
   tower.add(recDesk)
+  addPart({id:'lobby_reception',mesh:recDesk,cx:ph.x,cy:2.0,cz:ph.z-2.5,sx:10.0,sy:1.8,sz:2.6,hp:65,color:0xb88f6c})
 
   // Ground-Level Twin Glass Elevator Shaft & Boarding Pad (aligned directly beneath Penthouse elevator!)
   const gElev=new T.Group()
@@ -500,43 +594,61 @@ export function createWorldExpansion(scene,{
     mural.position.set(0,7.2,-21.4)
     tower.add(mural)
   }
-  tower.add(seabedBase,plazaDeck)
 
-  // Tapered Main Skyscraper Shaft — 3 monumental stepped curtain-wall tiers (y = 18 -> 154)
+  // Tapered Main Skyscraper Shaft — 3 monumental stepped curtain-wall tiers (modular 2x2 destructible quadrants!)
   const tiers=[
     {y0:18,h:54,w:40,d:36},
     {y0:72,h:46,w:34,d:32},
     {y0:118,h:36,w:29,d:28}
   ]
-  for(const t of tiers){
-    const core=new T.Mesh(new T.BoxGeometry(t.w,t.h,t.d),curtainGlass)
-    core.position.y=t.y0+t.h*.5
-    core.castShadow=true;core.receiveShadow=true
-    tower.add(core)
-
-    // Illuminated horizontal floor/mechanical setback bands
-    for(let y=t.y0;y<=t.y0+t.h;y+=12){
-      const band=new T.Mesh(new T.BoxGeometry(t.w+1.1,1.0,t.d+1.1),steel)
-      band.position.y=y
-      tower.add(band)
+  for(let ti=0;ti<tiers.length;ti++){
+    const t=tiers[ti]
+    const qw=t.w*.5,qd=t.d*.5
+    let tierMat=curtainGlass
+    if(glassTex){
+      const tierTex=glassTex.clone()
+      tierTex.needsUpdate=true
+      tierTex.repeat.set(Math.max(1,Math.round(qw/14)),Math.max(1,Math.round(t.h/18)))
+      tierMat=new T.MeshStandardMaterial({
+        color:0x78b8e0,map:tierTex,emissiveMap:tierTex,emissive:0x1d4d6e,
+        emissiveIntensity:.55,metalness:.78,roughness:.14
+      })
     }
-    const setbackTrim=new T.Mesh(new T.BoxGeometry(t.w+1.5,.5,t.d+1.5),cyanGlow)
-    setbackTrim.position.y=t.y0+t.h-.4
-    tower.add(setbackTrim)
-
-    // Vertical corner steel piers & cyan vertical energy fins
+    const qExtras={'-1_-1':[],'1_-1':[],'-1_1':[],'1_1':[]}
     for(const sx of [-1,1]){
       for(const sz of [-1,1]){
+        const qg=new T.Group()
+        const core=new T.Mesh(new T.BoxGeometry(qw,t.h,qd),tierMat)
+        core.position.set(sx*qw*.5,t.y0+t.h*.5,sz*qd*.5)
+        core.castShadow=true;core.receiveShadow=true
+        qg.add(core)
+        for(let y=t.y0;y<=t.y0+t.h;y+=12){
+          const band=new T.Mesh(new T.BoxGeometry(qw+.55,1.0,qd+.55),steel)
+          band.position.set(sx*qw*.5,y,sz*qd*.5)
+          qg.add(band)
+        }
+        const setbackTrim=new T.Mesh(new T.BoxGeometry(qw+.75,.5,qd+.75),cyanGlow)
+        setbackTrim.position.set(sx*qw*.5,t.y0+t.h-.4,sz*qd*.5)
+        qg.add(setbackTrim)
         const pier=new T.Mesh(new T.BoxGeometry(2.2,t.h+.6,2.2),steelLight)
         pier.position.set(sx*t.w*.5,t.y0+t.h*.5,sz*t.d*.5)
-        tower.add(pier)
+        qg.add(pier)
+        if(sz<0){
+          const fin=new T.Mesh(new T.BoxGeometry(.7,t.h,1.2),cyanGlow)
+          fin.position.set(sx*(t.w*.5+.65),t.y0+t.h*.5,-2)
+          qg.add(fin)
+        }
+        tower.add(qg)
+        addPart({
+          id:`tower_t${ti}_${sx}_${sz}`,mesh:qg,
+          cx:ph.x+sx*qw*.5,cy:t.y0+t.h*.5,cz:ph.z+sz*qd*.5,
+          sx:qw,sy:t.h,sz:qd,hp:150,color:0x4b8bb8,
+          onDestroy:()=>{for(const extra of qExtras[`${sx}_${sz}`])extra.visible=false}
+        })
       }
-      const fin=new T.Mesh(new T.BoxGeometry(.7,t.h,1.2),cyanGlow)
-      fin.position.set(sx*(t.w*.5+.65),t.y0+t.h*.5,-2)
-      tower.add(fin)
     }
 
-    // Diagonal exoskeleton X-bracing on north & south curtain walls
+    // Diagonal exoskeleton X-bracing on north & south curtain walls (linked to quadrants)
     const braceCount=Math.max(1,Math.floor(t.h/24))
     const bh=t.h/braceCount
     const bLen=Math.hypot(t.w,bh)
@@ -549,6 +661,7 @@ export function createWorldExpansion(scene,{
           brace.position.set(0,by,sz*(t.d*.5+.45))
           brace.rotation.z=dir*bAng
           tower.add(brace)
+          qExtras[`${dir}_${sz}`].push(brace)
         }
       }
     }
@@ -559,6 +672,7 @@ export function createWorldExpansion(scene,{
   cantilever.rotation.y=PI/8
   cantilever.position.y=ph.y-2.5
   tower.add(cantilever)
+  addPart({id:'tower_cantilever',mesh:cantilever,cx:ph.x,cy:ph.y-2.5,cz:ph.z,sx:34,sy:4.2,sz:34,hp:155,color:0x323d4c,noSeparate:true})
 
   // Illuminated "STARK" Emblem mounted on the upper skyscraper facade (south & north)
   const signTex=makeStarkSignTexture()
@@ -569,6 +683,7 @@ export function createWorldExpansion(scene,{
       sign.position.set(0,143.5,sz*14.6)
       if(sz<0)sign.rotation.y=PI
       tower.add(sign)
+      addPart({id:`tower_sign_${sz}`,mesh:sign,cx:ph.x,cy:143.5,cz:ph.z+sz*14.6,sx:18,sy:4.4,sz:.8,hp:55,color:0x38dcff,noSeparate:true})
     }
   }
 
@@ -578,75 +693,120 @@ export function createWorldExpansion(scene,{
   const penthouse=new T.Group()
   penthouse.position.set(0,ph.y,0)
 
-  // Polished dark marble main deck (32m x 26m) + inlaid brass/marble grid + recessed cyan floor LED strips
-  const deck=new T.Mesh(new T.BoxGeometry(32.5,1.2,26.5),marble)
-  deck.position.set(0,-.6,-1.7)
-  deck.receiveShadow=true
-  penthouse.add(deck)
-  // Planar Fresnel glossy marble reflection overlay across the Penthouse floor
+  // Modular 4x4 destructible dark marble Penthouse deck (32.5m x 26.5m) with continuous slab UVs
+  const phFloorW=32.5,phFloorD=26.5,phCenterZ=-1.7
+  const phSlabW=phFloorW/4,phSlabD=phFloorD/4
+  const phFloorDecals=new T.Group()
   const phReflectMesh=new T.Mesh(new T.PlaneGeometry(31.4,24.8),penthouseFloorReflector.material)
   phReflectMesh.rotation.x=-PI/2
-  phReflectMesh.position.set(0,0.025,-1.7)
-  penthouse.add(phReflectMesh)
+  phReflectMesh.position.set(0,0.016,phCenterZ)
+  phFloorDecals.add(phReflectMesh)
   reflectorEntries.push({name:'penthouse_floor',reflector:penthouseFloorReflector,mesh:phReflectMesh,map:'city'})
   for(const sx of [-10,0,10]){
     const led=new T.Mesh(new T.BoxGeometry(.16,.04,22.4),cyanGlow)
-    led.position.set(sx,.02,-2)
-    penthouse.add(led)
+    led.position.set(sx,.03,-2)
+    phFloorDecals.add(led)
   }
   for(let iz=-12;iz<=8;iz+=5){
     const inlay=new T.Mesh(new T.BoxGeometry(28,.02,.08),brassMat)
-    inlay.position.set(0,.015,iz)
-    penthouse.add(inlay)
+    inlay.position.set(0,.026,iz)
+    phFloorDecals.add(inlay)
   }
-  // Woven lounge rug framing the living area
   const rug=new T.Mesh(new T.BoxGeometry(8.8,.04,7.4),rugMat)
-  rug.position.set(-9.4,.02,-4.0)
+  rug.position.set(-9.4,.042,-4.0)
   const rugBorder=new T.Mesh(new T.BoxGeometry(9.05,.03,7.65),brassMat)
-  rugBorder.position.set(-9.4,.014,-4.0)
-  penthouse.add(rugBorder,rug)
+  rugBorder.position.set(-9.4,.03,-4.0)
+  phFloorDecals.add(rugBorder,rug)
+  penthouse.add(phFloorDecals)
 
-  // Panoramic wraparound slanted glass curtain walls (North, East, West — South opens to Launch Balcony!)
-  const wallN=new T.Mesh(new T.BoxGeometry(31.8,7.8,.28),glassPane)
-  wallN.position.set(0,3.9,-14.6)
-  const wallW=new T.Mesh(new T.BoxGeometry(.28,7.8,24),glassPane)
-  wallW.position.set(-15.9,3.9,-2.6)
-  const wallE=new T.Mesh(new T.BoxGeometry(.28,7.8,24),glassPane)
-  wallE.position.set(15.9,3.9,-2.6)
-  penthouse.add(wallN,wallW,wallE)
+  for(let ix=0;ix<4;ix++){
+    for(let iz=0;iz<4;iz++){
+      const lx=(ix-1.5)*phSlabW,lz=phCenterZ+(iz-1.5)*phSlabD
+      const slabGeo=new T.BoxGeometry(phSlabW,1.2,phSlabD)
+      const uvAttr=slabGeo.attributes.uv
+      const normAttr=slabGeo.attributes.normal
+      const posAttr=slabGeo.attributes.position
+      for(let vi=0;vi<posAttr.count;vi++){
+        if(Math.abs(normAttr.getY(vi))>.5){
+          const wx=lx+posAttr.getX(vi),wz=lz+posAttr.getZ(vi)
+          uvAttr.setXY(vi,(wx+phFloorW*.5)/phFloorW*2,(wz-phCenterZ+phFloorD*.5)/phFloorD*2)
+        }
+      }
+      uvAttr.needsUpdate=true
+      const slab=new T.Mesh(slabGeo,marble)
+      slab.position.set(lx,-.6,lz)
+      slab.receiveShadow=true
+      penthouse.add(slab)
+      addPart({
+        id:`ph_floor_${ix}_${iz}`,mesh:slab,
+        cx:ph.x+lx,cy:ph.y-.6,cz:ph.z+lz,
+        sx:phSlabW,sy:1.2,sz:phSlabD,hp:95,color:0x232d3b,
+        noSeparate:true,walkable:true,floorKind:'penthouse',
+        onDestroy:()=>{phFloorDecals.visible=false}
+      })
+    }
+  }
 
-  // Architectural steel mullions around the glass pavilion
+  // Modular panoramic glass curtain walls (6 bays North, 4 West, 4 East — South opens to Launch Balcony!)
+  for(let bi=0;bi<6;bi++){
+    const bw=31.8/6,bx=-15.9+(bi+.5)*bw
+    const pane=new T.Mesh(new T.BoxGeometry(bw-.04,7.8,.28),glassPane)
+    pane.position.set(bx,3.9,-14.6);penthouse.add(pane)
+    addPart({id:`ph_wall_n_${bi}`,mesh:pane,cx:ph.x+bx,cy:ph.y+3.9,cz:ph.z-14.6,sx:bw,sy:7.8,sz:.5,hp:42,color:0x8ad0f8})
+  }
+  for(let bi=0;bi<4;bi++){
+    const bd=24/4,bz=-14.6+(bi+.5)*bd
+    const pW=new T.Mesh(new T.BoxGeometry(.28,7.8,bd-.04),glassPane)
+    pW.position.set(-15.9,3.9,bz);penthouse.add(pW)
+    addPart({id:`ph_wall_w_${bi}`,mesh:pW,cx:ph.x-15.9,cy:ph.y+3.9,cz:ph.z+bz,sx:.5,sy:7.8,sz:bd,hp:42,color:0x8ad0f8})
+    const pE=new T.Mesh(new T.BoxGeometry(.28,7.8,bd-.04),glassPane)
+    pE.position.set(15.9,3.9,bz);penthouse.add(pE)
+    addPart({id:`ph_wall_e_${bi}`,mesh:pE,cx:ph.x+15.9,cy:ph.y+3.9,cz:ph.z+bz,sx:.5,sy:7.8,sz:bd,hp:42,color:0x8ad0f8})
+  }
+
+  // Architectural steel mullions around the glass pavilion (destructible)
   for(let mx=-15;mx<=15;mx+=5){
     const m=new T.Mesh(new T.BoxGeometry(.35,8.2,.45),steel)
     m.position.set(mx,4.1,-14.6)
     penthouse.add(m)
+    addPart({id:`ph_mul_n_${mx}`,mesh:m,cx:ph.x+mx,cy:ph.y+4.1,cz:ph.z-14.6,sx:.6,sy:8.2,sz:.6,hp:60,color:0x607084,noSeparate:true})
   }
   for(let mz=-14;mz<=9;mz+=5.75){
     for(const sx of [-15.9,15.9]){
       const m=new T.Mesh(new T.BoxGeometry(.45,8.2,.35),steel)
       m.position.set(sx,4.1,mz)
       penthouse.add(m)
+      addPart({id:`ph_mul_s_${sx}_${mz}`,mesh:m,cx:ph.x+sx,cy:ph.y+4.1,cz:ph.z+mz,sx:.6,sy:8.2,sz:.6,hp:60,color:0x607084,noSeparate:true})
     }
   }
 
-  // Cantilevered Steel Roof + Cove-lit Coffered Ceiling Ribs + Overhead Arc Halo
-  const roof=new T.Mesh(new T.BoxGeometry(35,1.1,26),steel)
-  roof.position.set(0,8.2,-2.2)
-  penthouse.add(roof)
+  // Cantilevered Steel Roof (3x2 destructible bays) + Cove-lit Coffered Ceiling Ribs + Overhead Arc Halo
+  const rBayW=35/3,rBayD=26/2
+  const roofExtras=new T.Group()
+  for(let ix=0;ix<3;ix++){
+    for(let iz=0;iz<2;iz++){
+      const lx=(ix-1)*rBayW,lz=-2.2+(iz-.5)*rBayD
+      const rSlab=new T.Mesh(new T.BoxGeometry(rBayW,1.1,rBayD),steel)
+      rSlab.position.set(lx,8.2,lz)
+      penthouse.add(rSlab)
+      addPart({id:`ph_roof_${ix}_${iz}`,mesh:rSlab,cx:ph.x+lx,cy:ph.y+8.2,cz:ph.z+lz,sx:rBayW,sy:1.1,sz:rBayD,hp:110,color:0x607084,noSeparate:true,onDestroy:()=>{if(ix===1&&iz===0)roofExtras.visible=false}})
+    }
+  }
   for(let rxOff=-12;rxOff<=12;rxOff+=6){
     const rib=new T.Mesh(new T.BoxGeometry(.6,.65,24),darkMetal)
     rib.position.set(rxOff,7.4,-2.2)
-    penthouse.add(rib)
+    roofExtras.add(rib)
   }
   for(const cz of [-13.5,9.0]){
     const cove=new T.Mesh(new T.BoxGeometry(31,.12,.22),warmGlow)
     cove.position.set(0,7.52,cz)
-    penthouse.add(cove)
+    roofExtras.add(cove)
   }
   const ceilingHalo=new T.Mesh(new T.TorusGeometry(6.8,.22,8,32),cyanGlow)
   ceilingHalo.rotation.x=PI/2
   ceilingHalo.position.set(0,7.55,-3.5)
-  penthouse.add(ceilingHalo)
+  roofExtras.add(ceilingHalo)
+  penthouse.add(roofExtras)
 
   // Slanted Iconic Crown & Communications Spire rising above the Penthouse (y = 164 -> 204)
   const upperCore=new T.Mesh(new T.BoxGeometry(20,9,14),steelLight)
@@ -661,12 +821,14 @@ export function createWorldExpansion(scene,{
   spireMast.position.set(0,31,-11)
   const spireBeacon=new T.Mesh(new T.SphereGeometry(.65,12,10),cyanGlow)
   spireBeacon.position.set(0,44.2,-11)
-  // Soft additive volumetric halo shaft beaming up from Stark Tower's Arc Spire
   const spireShaftMat=new T.MeshBasicMaterial({color:0x5cecff,transparent:true,opacity:.09,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide})
   const spireShaft=new T.Mesh(new T.ConeGeometry(8.5,52,20,1,true),spireShaftMat)
   spireShaft.rotation.x=PI
   spireShaft.position.set(0,46,-4)
   penthouse.add(upperCore,crownSlope,spireRing,spireMast,spireBeacon,spireShaft)
+  addPart({id:'ph_upper_core',mesh:upperCore,cx:ph.x,cy:ph.y+12.8,cz:ph.z-9.5,sx:20,sy:9,sz:14,hp:130,color:0x9eb0c4})
+  addPart({id:'ph_crown_slope',mesh:crownSlope,cx:ph.x,cy:ph.y+17.2,cz:ph.z-5.5,sx:22,sy:3.6,sz:24,hp:130,color:0x607084,onDestroy:()=>{spireRing.visible=false}})
+  addPart({id:'ph_spire_mast',mesh:spireMast,cx:ph.x,cy:ph.y+31,cz:ph.z-11,sx:2.4,sy:26,sz:2.4,hp:85,color:0x9eb0c4,onDestroy:()=>{spireBeacon.visible=spireShaft.visible=false}})
 
   // Centerpiece Interactive Rotating Holographic Arc Reactor Table [E]
   const holoGroup=new T.Group()
@@ -696,6 +858,7 @@ export function createWorldExpansion(scene,{
   holoOrbitRing2.position.set(0,2.25,-3.5)
   holoGroup.add(holoPlinth,holoBase,holoTableTop,holoRim,holoBrassCollar)
   penthouse.add(holoGroup,holoOrb,holoOrbitRing,holoOrbitRing2)
+  addPart({id:'ph_holo_table',mesh:holoGroup,cx:ph.x,cy:ph.y+.6,cz:ph.z-3.5,sx:5.0,sy:1.2,sz:5.0,hp:65,color:0x38d8ff,onDestroy:()=>{holoOrb.visible=holoOrbitRing.visible=holoOrbitRing2.visible=false}})
 
   // Curved Backlit Lounge Bar, Bottles, Espresso Station & Articulated Stools (East Wing) [E]
   const barGroup=new T.Group()
@@ -754,8 +917,10 @@ export function createWorldExpansion(scene,{
     barGroup.add(stoolPed,stoolSeat,stoolBack,stoolRing)
   }
   penthouse.add(barGroup)
+  addPart({id:'ph_bar',mesh:barGroup,cx:ph.x+10.5,cy:ph.y+1.4,cz:ph.z-4.5,sx:3.6,sy:2.8,sz:9.5,hp:65,color:0xb88f6c})
 
   // Luxury Living Lounge: Multi-Cushion L-Sectional, Fireplace Hearth, Coffee Table & StarkOS Display
+  const sofaGroup=new T.Group()
   const sofaBaseA=new T.Mesh(new T.BoxGeometry(6.8,.42,1.5),walnut)
   sofaBaseA.position.set(-9.5,.21,-6.5)
   const sofaABack=new T.Mesh(new T.BoxGeometry(6.8,1.08,.36),sofaFabric)
@@ -766,21 +931,20 @@ export function createWorldExpansion(scene,{
   sofaBBack.position.set(-12.82,.72,-3.6)
   const armEnd=new T.Mesh(new T.BoxGeometry(.34,.78,1.5),sofaFabric)
   armEnd.position.set(-6.05,.52,-6.5)
-  penthouse.add(sofaBaseA,sofaABack,sofaBaseB,sofaBBack,armEnd)
+  sofaGroup.add(sofaBaseA,sofaABack,sofaBaseB,sofaBBack,armEnd)
   for(let cx=-11.2;cx<=-7.2;cx+=2.0){
     const cush=new T.Mesh(new T.BoxGeometry(1.88,.24,1.26),sofaFabric)
     cush.position.set(cx,.52,-6.42)
     const pil=new T.Mesh(new T.BoxGeometry(.52,.42,.18),cx===-9.2?pillowAccent:marbleLight)
     pil.position.set(cx+.45,.82,-6.82)
     pil.rotation.x=-.22
-    penthouse.add(cush,pil)
+    sofaGroup.add(cush,pil)
   }
   for(let cz=-4.8;cz<=-1.6;cz+=1.6){
     const cushB=new T.Mesh(new T.BoxGeometry(1.26,.24,1.48),sofaFabric)
     cushB.position.set(-12.12,.52,cz)
-    penthouse.add(cushB)
+    sofaGroup.add(cushB)
   }
-  // Walnut & glass coffee table with art books and metallic tray
   const tableBase=new T.Mesh(new T.BoxGeometry(3.2,.22,1.65),walnut)
   tableBase.position.set(-9.1,.11,-3.6)
   const coffeeTable=new T.Mesh(new T.BoxGeometry(3.6,.08,1.95),glassPane)
@@ -789,16 +953,21 @@ export function createWorldExpansion(scene,{
   artBook.position.set(-9.8,.54,-3.5)
   const tray=new T.Mesh(new T.CylinderGeometry(.32,.30,.04,12),brassMat)
   tray.position.set(-8.4,.52,-3.65)
-  penthouse.add(tableBase,coffeeTable,artBook,tray)
+  sofaGroup.add(tableBase,coffeeTable,artBook,tray)
+  penthouse.add(sofaGroup)
+  addPart({id:'ph_lounge',mesh:sofaGroup,cx:ph.x-9.6,cy:ph.y+.7,cz:ph.z-4.4,sx:7.2,sy:1.4,sz:6.2,hp:55,color:0x7e8a9c})
 
   // Cantilevered Stone Fireplace Hearth with Animated Ember Glow (West Wall)
+  const hearthGroup=new T.Group()
   const hearth=new T.Mesh(new T.BoxGeometry(1.1,.8,4.6),darkMetal)
   hearth.position.set(-14.7,.4,-3.6)
   const hearthHood=new T.Mesh(new T.BoxGeometry(.95,4.2,3.4),steel)
   hearthHood.position.set(-14.8,3.6,-3.6)
   const fireEmber=new T.Mesh(new T.BoxGeometry(.35,.22,2.8),amberGlow)
   fireEmber.position.set(-14.3,.92,-3.6)
-  penthouse.add(hearth,hearthHood,fireEmber)
+  hearthGroup.add(hearth,hearthHood,fireEmber)
+  penthouse.add(hearthGroup)
+  addPart({id:'ph_hearth',mesh:hearthGroup,cx:ph.x-14.7,cy:ph.y+2.5,cz:ph.z-3.6,sx:1.4,sy:5.2,sz:4.6,hp:75,color:0x323d4c})
 
   // Curved StarkOS Wall Display above North Center
   const screenTex=makeStarkScreenTexture()
@@ -810,6 +979,7 @@ export function createWorldExpansion(scene,{
   const screenFace=new T.Mesh(new T.PlaneGeometry(6.7,2.75),screenMat)
   screenFace.position.set(0,4.8,-14.07)
   penthouse.add(screenFrame,screenFace)
+  addPart({id:'ph_screen',mesh:screenFrame,cx:ph.x,cy:ph.y+4.8,cz:ph.z-14.2,sx:7.2,sy:3.2,sz:.5,hp:45,color:0x38d8ff,onDestroy:()=>{screenFace.visible=false}})
 
   // Executive Command Desk (South-West overlooking Manhattan) [E]
   const deskGroup=new T.Group()
@@ -837,12 +1007,14 @@ export function createWorldExpansion(scene,{
   lampShade.position.set(1.65,1.46,.28)
   deskGroup.add(deskTop,monL,monR,chairBase,chairSeat,chairBack,deskLamp,lampShade)
   penthouse.add(deskGroup)
+  addPart({id:'ph_desk',mesh:deskGroup,cx:ph.x-8.5,cy:ph.y+.9,cz:ph.z+4.2,sx:4.4,sy:1.8,sz:2.6,hp:55,color:0xb88f6c})
 
   // Hall of Armor Display Bays along the North Panoramic Wall with REAL Suit Statues!
   const hallSuitIds=[2,27,30,37]
   const bayXs=[-9.5,-5.5,5.5,9.5]
   for(let bi=0;bi<bayXs.length;bi++){
     const bx=bayXs[bi]
+    const bayGrp=new T.Group()
     const bayPad=new T.Mesh(new T.CylinderGeometry(1.18,1.3,.28,16),darkMetal)
     bayPad.position.set(bx,.14,-12.5)
     const bayGlow=new T.Mesh(new T.TorusGeometry(1.06,.05,6,20),cyanGlow)
@@ -852,48 +1024,39 @@ export function createWorldExpansion(scene,{
     const bayArch2=bayArch.clone();bayArch2.position.x=bx+1.12
     const bayCap=new T.Mesh(new T.BoxGeometry(2.5,.24,.52),darkMetal)
     bayCap.position.set(bx,3.55,-13.15)
-    penthouse.add(bayPad,bayGlow,bayArch,bayArch2,bayCap)
+    bayGrp.add(bayPad,bayGlow,bayArch,bayArch2,bayCap)
     const suitModel=statue?.(hallSuitIds[bi])
     if(suitModel){
       suitModel.position.set(bx,.28,-12.5)
       suitModel.scale.setScalar(.96)
-      penthouse.add(suitModel)
+      bayGrp.add(suitModel)
     }else{
       const holoBust=new T.Mesh(new T.CylinderGeometry(.32,.46,1.65,10),glassPane)
       holoBust.position.set(bx,1.15,-12.5)
       const holoHead=new T.Mesh(new T.SphereGeometry(.24,10,10),cyanGlow)
       holoHead.position.set(bx,2.2,-12.5)
-      penthouse.add(holoBust,holoHead)
+      bayGrp.add(holoBust,holoHead)
     }
+    penthouse.add(bayGrp)
+    addPart({id:`ph_armor_bay_${bi}`,mesh:bayGrp,cx:ph.x+bx,cy:ph.y+1.8,cz:ph.z-12.7,sx:2.6,sy:3.6,sz:2.0,hp:70,color:0x9eb0c4})
   }
 
   // Indoor architectural planters with lush trees
   for(const [px,pz] of [[-14,-12],[14,-12],[-14,7],[14,7]]){
+    const plantGrp=new T.Group()
     const pot=new T.Mesh(new T.CylinderGeometry(.85,.7,.95,12),darkMetal)
     pot.position.set(px,.48,pz)
     const trunk=new T.Mesh(new T.CylinderGeometry(.14,.18,2.2,8),wood)
     trunk.position.set(px,1.8,pz)
     const canopy=new T.Mesh(new T.DodecahedronGeometry(1.15,1),foliage)
     canopy.position.set(px,3.2,pz)
-    penthouse.add(pot,trunk,canopy)
+    plantGrp.add(pot,trunk,canopy)
+    penthouse.add(plantGrp)
+    addPart({id:`ph_tree_${px}_${pz}`,mesh:plantGrp,cx:ph.x+px,cy:ph.y+2.0,cz:ph.z+pz,sx:2.2,sy:4.0,sz:2.2,hp:40,color:0x2e6f46})
   }
 
-  // Cantilevered South Launch Balcony Runway (extends z = 11 -> 22.5)
-  const balcony=new T.Mesh(new T.BoxGeometry(12.2,.95,12.2),darkMetal)
-  balcony.position.set(0,-.48,16.6)
-  balcony.receiveShadow=true
-  const balconyTrim=new T.Mesh(new T.BoxGeometry(12.6,.22,12.4),steelLight)
-  balconyTrim.position.set(0,-.08,16.6)
-  penthouse.add(balcony,balconyTrim)
-  // Glass safety rails on sides of the launch runway (front south end stays open for diving off!)
-  for(const s of [-1,1]){
-    const rail=new T.Mesh(new T.BoxGeometry(.16,1.15,11.6),glassPane)
-    rail.position.set(s*5.95,.62,16.5)
-    const cap=new T.Mesh(new T.BoxGeometry(.22,.1,11.8),steelLight)
-    cap.position.set(s*5.95,1.22,16.5)
-    penthouse.add(rail,cap)
-  }
-  // Animated Chasing Launch Chevron Guide Strips leading straight to the south edge
+  // Modular 2-slab Cantilevered South Launch Balcony Runway (extends z = 10.5 -> 22.7)
+  const balcChevrons=new T.Group()
   const runwayChevrons=[]
   for(let i=0;i<5;i++){
     const z=12.0+i*2.2
@@ -906,30 +1069,66 @@ export function createWorldExpansion(scene,{
     for(const s of [-1,1]){
       const strip=new T.Mesh(new T.BoxGeometry(.28,.07,1.4),cMat)
       strip.position.set(s*3.8,.05,z)
-      penthouse.add(strip)
+      balcChevrons.add(strip)
       const chev=new T.Mesh(new T.BoxGeometry(1.6,.06,.24),cMat)
       chev.position.set(s*.65,.04,z)
       chev.rotation.y=s*.52
-      penthouse.add(chev)
+      balcChevrons.add(chev)
+    }
+  }
+  penthouse.add(balcChevrons)
+  for(let bi=0;bi<2;bi++){
+    const bcz=13.55+bi*6.1
+    const bGrp=new T.Group()
+    const bSlab=new T.Mesh(new T.BoxGeometry(12.2,.95,6.1),darkMetal)
+    bSlab.position.set(0,-.48,bcz);bSlab.receiveShadow=true
+    const bTrim=new T.Mesh(new T.BoxGeometry(12.6,.16,6.18),steelLight)
+    bTrim.position.set(0,-.14,bcz)
+    bGrp.add(bSlab,bTrim)
+    penthouse.add(bGrp)
+    addPart({
+      id:`ph_balcony_${bi}`,mesh:bGrp,
+      cx:ph.x,cy:ph.y-.48,cz:ph.z+bcz,
+      sx:12.2,sy:.95,sz:6.1,hp:90,color:0x323d4c,
+      noSeparate:true,walkable:true,floorKind:'balcony',
+      onDestroy:()=>{balcChevrons.visible=false}
+    })
+  }
+  // Glass safety rails on sides of the launch runway (split front/back per side)
+  for(const s of [-1,1]){
+    for(let ri=0;ri<2;ri++){
+      const rcz=13.6+ri*5.8
+      const railGrp=new T.Group()
+      const rail=new T.Mesh(new T.BoxGeometry(.16,1.15,5.7),glassPane)
+      rail.position.set(s*5.95,.62,rcz)
+      const cap=new T.Mesh(new T.BoxGeometry(.22,.1,5.8),steelLight)
+      cap.position.set(s*5.95,1.22,rcz)
+      railGrp.add(rail,cap)
+      penthouse.add(railGrp)
+      addPart({id:`ph_balcony_rail_${s}_${ri}`,mesh:railGrp,cx:ph.x+s*5.95,cy:ph.y+.65,cz:ph.z+rcz,sx:.35,sy:1.25,sz:5.8,hp:35,color:0x8ad0f8})
     }
   }
   // Launch Portal Gantry framing the balcony exit
   for(const s of [-1,1]){
+    const gPylon=new T.Group()
     const pylon=new T.Mesh(new T.BoxGeometry(.85,5.8,1.1),steelLight)
     pylon.position.set(s*5.6,2.9,11.4)
     const pLight=new T.Mesh(new T.BoxGeometry(.22,4.8,.22),cyanGlow)
     pLight.position.set(s*5.12,2.9,11.4)
-    penthouse.add(pylon,pLight)
+    gPylon.add(pylon,pLight)
+    penthouse.add(gPylon)
+    addPart({id:`ph_gantry_pylon_${s}`,mesh:gPylon,cx:ph.x+s*5.6,cy:ph.y+2.9,cz:ph.z+11.4,sx:.9,sy:5.8,sz:1.1,hp:75,color:0x9eb0c4})
   }
   const gantryHeader=new T.Mesh(new T.BoxGeometry(12.2,.8,1.2),steel)
   gantryHeader.position.set(0,5.8,11.4)
   penthouse.add(gantryHeader)
+  addPart({id:'ph_gantry_header',mesh:gantryHeader,cx:ph.x,cy:ph.y+5.8,cz:ph.z+11.4,sx:12.2,sy:.8,sz:1.2,hp:75,color:0x607084,noSeparate:true})
 
   tower.add(penthouse)
   cityGroup.add(tower)
 
   // =========================================================================
-  // 2. ROXXON ENERGY COMPLEX & COASTAL REFINERY (4 turrets + Power Core)
+  // 2. ROXXON ENERGY COMPLEX & COASTAL REFINERY (4 turrets + Power Core + Destructible Buildings)
   // =========================================================================
   const rx=WORLD_LANDMARKS.roxxon
   const roxxon=new T.Group()
@@ -937,29 +1136,37 @@ export function createWorldExpansion(scene,{
 
   const pad=new T.Mesh(new T.CylinderGeometry(52,54,2.4,24),darkMetal)
   pad.position.y=-1.2
+  const hqGrp=new T.Group()
   const hq=new T.Mesh(new T.BoxGeometry(26,38,22),steel)
   hq.position.set(0,19,-14)
   const roxxonBand=new T.Mesh(new T.BoxGeometry(26.6,2.2,22.6),redGlow)
   roxxonBand.position.set(0,34,-14)
+  hqGrp.add(hq,roxxonBand)
+  roxxon.add(hqGrp)
+  addPart({id:'roxxon_hq',mesh:hqGrp,cx:rx.x,cy:rx.y+19,cz:rx.z-14,sx:26,sy:38,sz:22,hp:165,color:0x607084})
   for(const sx of [-24,-15,18,27]){
+    const siloGrp=new T.Group()
     const silo=new T.Mesh(new T.CylinderGeometry(4.2,4.4,16,14),steel)
     silo.position.set(sx,8,10)
     const ring=new T.Mesh(new T.TorusGeometry(4.35,.22,6,16),amberGlow)
     ring.rotation.x=PI/2;ring.position.set(sx,13.5,10)
-    roxxon.add(silo,ring)
+    siloGrp.add(silo,ring)
+    roxxon.add(siloGrp)
+    addPart({id:`roxxon_silo_${sx}`,mesh:siloGrp,cx:rx.x+sx,cy:rx.y+8,cz:rx.z+10,sx:8.8,sy:16,sz:8.8,hp:85,color:0x607084})
   }
   const radarMast=new T.Group()
   radarMast.position.set(0,41,-14)
   const dish=new T.Mesh(new T.ConeGeometry(4.8,2.2,14,1,true),steel)
   dish.rotation.x=PI/3
   radarMast.add(dish)
+  addPart({id:'roxxon_radar',mesh:radarMast,cx:rx.x,cy:rx.y+41,cz:rx.z-14,sx:8,sy:5,sz:8,hp:55,color:0x9eb0c4})
 
   const corePos=new V(rx.x,rx.y+6.5,rx.z+12)
   const coreCage=new T.Mesh(new T.OctahedronGeometry(4.2,1),redGlow)
   coreCage.position.set(0,6.5,12)
   const coreRing=new T.Mesh(new T.TorusGeometry(5.6,.3,8,24),amberGlow)
   coreRing.position.set(0,6.5,12)
-  roxxon.add(pad,hq,roxxonBand,radarMast,coreCage,coreRing)
+  roxxon.add(pad,radarMast,coreCage,coreRing)
 
   const turrets=[]
   const turretOffsets=[[-30,10,-26],[30,10,-26],[-32,8,24],[32,8,24]]
@@ -1009,7 +1216,7 @@ export function createWorldExpansion(scene,{
   frozenLake.receiveShadow=true
   const frozenLakeRef=new T.Mesh(new T.CircleGeometry(67.2,36),lakeReflector.material)
   frozenLakeRef.rotation.x=-PI/2
-  frozenLakeRef.position.set(82,1.70,72)
+  frozenLakeRef.position.set(82,1.71,72)
   arcticMapGroup.add(frozenLake,frozenLakeRef)
   reflectorEntries.push({name:'arctic_frozen_lake',reflector:lakeReflector,mesh:frozenLakeRef,map:'arctic'})
 
@@ -1260,6 +1467,68 @@ export function createWorldExpansion(scene,{
     return new V(turb.x,turb.y+4,turb.z)
   }
 
+  function groundAt(x,z,y=0,mapOverride=activeMap){
+    if(mapOverride==='arctic')return worldExpansionGroundAt(x,z,y,'arctic')
+    if(y>ph.y-6){
+      const margin=.18
+      let anyPh=false
+      for(const b of structParts){
+        if(b.floorKind!=='penthouse'&&b.floorKind!=='balcony')continue
+        anyPh=true
+        if(b.intact&&x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin){
+          return ph.y
+        }
+      }
+      if(anyPh&&((Math.abs(x-ph.x)<16.25&&z>ph.z-15.2&&z<ph.z+11.55)||(Math.abs(x-ph.x)<6.2&&z>=ph.z+11.5&&z<ph.z+22.7))){
+        return null
+      }
+      return worldExpansionGroundAt(x,z,y,'city')
+    }
+    const margin=.18
+    if(Math.abs(x-ph.x)<32.2&&Math.abs(z-ph.z)<32.2){
+      for(const b of structParts){
+        if(b.floorKind==='lobby'&&b.intact&&x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin){
+          return 1.24
+        }
+      }
+      for(const b of structParts){
+        if(b.floorKind==='plaza'&&b.intact&&x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin){
+          return 1.2
+        }
+      }
+      return null
+    }
+    if(hypot(x-rx.x,z-rx.z)<52)return 2
+    return null
+  }
+
+  function separate(pos,vel,r=.45){
+    if(activeMap!=='city'||!pos)return false
+    if(Math.abs(pos.x-ph.x)>40&&hypot(pos.x-rx.x,pos.z-rx.z)>65)return false
+    let pushed=false
+    for(const b of structParts){
+      if(!b.intact)continue
+      if(b.noSeparate&&!b.walkable)continue
+      if(b.walkable&&pos.y>=b.maxY-.25)continue
+      const minX=b.minX-r,maxX=b.maxX+r,minZ=b.minZ-r,maxZ=b.maxZ+r
+      if(pos.y>=b.maxY+r||pos.y+1.65<=b.minY)continue
+      if(pos.x>minX&&pos.x<maxX&&pos.z>minZ&&pos.z<maxZ){
+        const dxMin=pos.x-minX,dxMax=maxX-pos.x
+        const dzMin=pos.z-minZ,dzMax=maxZ-pos.z
+        const dyTop=(b.maxY+r)-pos.y
+        const m=min(dxMin,dxMax,dzMin,dzMax)
+        if(dyTop>0&&dyTop<min(m,.85)&&vel&&vel.y<=0){
+          pos.y=b.maxY+r;vel.y=max(0,vel.y)
+        }else if(m===dxMin){pos.x=minX;if(vel&&vel.x>0)vel.x=0}
+        else if(m===dxMax){pos.x=maxX;if(vel&&vel.x<0)vel.x=0}
+        else if(m===dzMin){pos.z=minZ;if(vel&&vel.z>0)vel.z=0}
+        else{pos.z=maxZ;if(vel&&vel.z<0)vel.z=0}
+        pushed=true
+      }
+    }
+    return pushed
+  }
+
   function ray(origin,dir,maxDist,r=0){
     if(activeMap!=='city')return null
     let best=null
@@ -1276,37 +1545,97 @@ export function createWorldExpansion(scene,{
     }
     for(const t of turrets){if(t.alive)checkSphere(t.pos,t.radius,'turret',t)}
     if(powerCore.alive)checkSphere(powerCore.pos,powerCore.radius,'core',powerCore)
-    return best
-  }
-
-  function damage(center,radius,amount){
-    if(activeMap!=='city')return 0
-    let hits=0
-    for(const t of turrets){
-      if(!t.alive)continue
-      if(center.distanceTo(t.pos)<=radius+t.radius){
-        t.hp-=amount;hits++
-        if(t.hp<=0){
-          t.alive=false;t.mesh.visible=false
-          fx?.wave?.(t.pos.clone(),9)
-          fx?.hit?.(t.pos.clone(),new V(0,1,0),1.8)
-          sound?.impact?.(true)
-          notify?.('ROXXON DEFENSE TURRET DESTROYED!',1.2)
+    for(const b of structParts){
+      if(!b.intact)continue
+      const minX=b.minX-r,maxX=b.maxX+r,minY=b.minY-r,maxY=b.maxY+r,minZ=b.minZ-r,maxZ=b.maxZ+r
+      let tmin=0,tmax=best?best.distance:maxDist
+      let nx=0,ny=0,nz=0
+      for(let axis=0;axis<3;axis++){
+        const ov=axis===0?origin.x:axis===1?origin.y:origin.z
+        const dv=axis===0?dir.x:axis===1?dir.y:dir.z
+        const mn=axis===0?minX:axis===1?minY:minZ
+        const mx=axis===0?maxX:axis===1?maxY:maxZ
+        if(Math.abs(dv)<1e-6){
+          if(ov<mn||ov>mx){tmin=Infinity;break}
+        }else{
+          let t1=(mn-ov)/dv,t2=(mx-ov)/dv,sign=-1
+          if(t1>t2){const tmp=t1;t1=t2;t2=tmp;sign=1}
+          if(t1>tmin){tmin=t1;nx=axis===0?sign:0;ny=axis===1?sign:0;nz=axis===2?sign:0}
+          if(t2<tmax)tmax=t2
+          if(tmin>tmax){tmin=Infinity;break}
+        }
+      }
+      if(tmin>0&&tmin<=tmax&&tmin<(best?best.distance:maxDist)){
+        best={
+          distance:tmin,
+          point:new V(origin.x+dir.x*tmin,origin.y+dir.y*tmin,origin.z+dir.z*tmin),
+          normal:new V(nx,ny,nz),
+          kind:'stark',
+          building:true,
+          part:b
         }
       }
     }
-    if(powerCore.alive&&center.distanceTo(powerCore.pos)<=radius+powerCore.radius){
-      powerCore.hp-=amount;hits++
-      if(powerCore.hp<=0){
-        powerCore.alive=false
-        powerCore.mesh.visible=false
-        powerCore.ring.visible=false
-        fx?.wave?.(powerCore.pos.clone(),24)
-        fx?.hit?.(powerCore.pos.clone(),new V(0,1,0),2.8)
-        sound?.impact?.(true)
-        notify?.('ROXXON POWER CORE NEUTRALIZED! Coastal refinery secured!',2.4)
-        onRoxxonClear?.()
+    return best
+  }
+
+  function damage(center,radius,amount,dirVec,{structOnly=false}={}){
+    if(activeMap!=='city'||!center)return 0
+    let hits=0
+    if(!structOnly){
+      for(const t of turrets){
+        if(!t.alive)continue
+        if(center.distanceTo(t.pos)<=radius+t.radius){
+          t.hp-=amount;hits++
+          if(t.hp<=0){
+            t.alive=false;t.mesh.visible=false
+            fx?.wave?.(t.pos.clone(),9)
+            fx?.hit?.(t.pos.clone(),new V(0,1,0),1.8)
+            sound?.impact?.(true)
+            notify?.('ROXXON DEFENSE TURRET DESTROYED!',1.2)
+          }
+        }
       }
+      if(powerCore.alive&&center.distanceTo(powerCore.pos)<=radius+powerCore.radius){
+        powerCore.hp-=amount;hits++
+        if(powerCore.hp<=0){
+          powerCore.alive=false
+          powerCore.mesh.visible=false
+          powerCore.ring.visible=false
+          fx?.wave?.(powerCore.pos.clone(),24)
+          fx?.hit?.(powerCore.pos.clone(),new V(0,1,0),2.8)
+          sound?.impact?.(true)
+          notify?.('ROXXON POWER CORE NEUTRALIZED! Coastal refinery secured!',2.4)
+          onRoxxonClear?.()
+        }
+      }
+    }
+    let brokenNow=0
+    const rad=max(.6,radius)
+    const dmgAmt=max(12,amount>0?amount:radius*9)
+    for(const b of structParts){
+      if(!b.intact)continue
+      const cx=max(b.minX,min(center.x,b.maxX))
+      const cy=max(b.minY,min(center.y,b.maxY))
+      const cz=max(b.minZ,min(center.z,b.maxZ))
+      const dx=center.x-cx,dy=center.y-cy,dz=center.z-cz
+      const distSq=dx*dx+dy*dy+dz*dz
+      if(distSq>rad*rad)continue
+      const falloff=1-.45*(Math.sqrt(distSq)/rad)
+      b.hp-=dmgAmt*falloff
+      hits++
+      if(b.hp<=0){
+        b.intact=false
+        b.mesh.visible=false
+        b.onDestroy?.()
+        brokenNow++
+        spawnPartDebris(b,center,dirVec,b.sx>8||b.sy>12?5:3)
+      }
+    }
+    if(brokenNow>0){
+      fx?.wave?.(center.clone(),min(22,radius*1.4))
+      fx?.hit?.(center.clone(),new V(0,1,0),min(2.4,1+brokenNow*.25))
+      sound?.impact?.(brokenNow>=3)
     }
     return hits
   }
@@ -1341,6 +1670,32 @@ export function createWorldExpansion(scene,{
 
   let auroraTick=0
   function update(dt,time,playerPos,flying,inPatrol=false){
+    for(let di=debrisChunks.length-1;di>=0;di--){
+      const c=debrisChunks[di]
+      c.age+=dt
+      if(c.age>=c.life){
+        cityGroup.remove(c.mesh)
+        debrisChunks.splice(di,1)
+        continue
+      }
+      c.vy-=26*dt
+      c.mesh.position.x+=c.vx*dt
+      c.mesh.position.y+=c.vy*dt
+      c.mesh.position.z+=c.vz*dt
+      c.mesh.rotation.x+=c.rx*dt
+      c.mesh.rotation.y+=c.ry*dt
+      c.mesh.rotation.z+=c.rz*dt
+      const fl=groundAt(c.mesh.position.x,c.mesh.position.z,c.mesh.position.y+2,activeMap)??-5.02
+      if(c.mesh.position.y-c.halfH<fl){
+        c.mesh.position.y=fl+c.halfH
+        c.vy=Math.abs(c.vy)>.9?Math.abs(c.vy)*.28:0
+        c.vx*=.72;c.vz*=.72;c.rx*=.7;c.ry*=.7;c.rz*=.7
+      }
+      if(c.age>c.life-.6){
+        const fade=max(0,(c.life-c.age)/.6)
+        c.mesh.scale.multiplyScalar(max(.85,fade))
+      }
+    }
     holoOrb.rotation.y+=dt*1.4
     holoOrb.position.y=2.25+sin(time*2.6)*.14
     holoOrbitRing.rotation.x=time*.9
@@ -1460,6 +1815,18 @@ export function createWorldExpansion(scene,{
     for(const t of turrets){t.alive=true;t.hp=t.maxHp;t.mesh.visible=true}
     powerCore.alive=true;powerCore.hp=powerCore.maxHp
     powerCore.mesh.visible=true;powerCore.ring.visible=true
+    for(const b of structParts){
+      b.intact=true;b.hp=b.maxHp;b.mesh.visible=true
+    }
+    lobbyFloorExtras.visible=true
+    phFloorDecals.visible=true
+    roofExtras.visible=true
+    balcChevrons.visible=true
+    spireRing.visible=true
+    spireBeacon.visible=spireShaft.visible=true
+    screenFace.visible=true
+    for(const c of debrisChunks)cityGroup.remove(c.mesh)
+    debrisChunks.length=0
     roxxonNotified=false;arcticTriggered=false;stratoTriggered=false
     turbineActive=false;turbineGroup.visible=false;balconyArmed=false
   }
@@ -1575,7 +1942,7 @@ export function createWorldExpansion(scene,{
   scene.userData.updatePlanarReflectors=updatePlanarReflectors
 
   return {
-    update,updateBiomeProps,syncCrimeBlips,ray,damage,target,hostiles,reset,triggerTurbineRescue,setActiveMap,interact,prompt,
+    update,updateBiomeProps,syncCrimeBlips,ray,separate,groundAt,damage,target,hostiles,reset,triggerTurbineRescue,setActiveMap,interact,prompt,
     updatePlanarReflectors,pbr,instancing,
     reflectors:()=>({
       count:reflectorEntries.length,
@@ -1583,6 +1950,7 @@ export function createWorldExpansion(scene,{
       penthouseRenders:penthouseFloorReflector.renderCount,
       lakeRenders:lakeReflector.renderCount
     }),
+    get structParts(){return structParts},
     get activeMap(){return activeMap},
     get cityGroup(){return cityGroup},
     get arcticMapGroup(){return arcticMapGroup},

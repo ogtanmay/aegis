@@ -14,7 +14,7 @@ function atlas(c){
   c.fillRect(0,0,622,256)
   c.fillStyle='#152332'
   c.fillRect(0,0,622,55)
-  c.fillStyle='#fff9e6';c.font='bold 34px Arial'
+  c.fillStyle='#fff9e6';c.font='bold 34px Type,"JetBrains Mono",monospace'
   c.fillText('M    RAPID TRANSIT',223,29)
   c.fillStyle='#71a8bf'
   c.fillRect(327,55,50,201)
@@ -72,7 +72,7 @@ function atlas(c){
       const x=723+k*111
       c.fillStyle=col
       c.beginPath();c.arc(x,y,48,0,Math.PI*2);c.fill()
-      c.fillStyle='white';c.font='bold 68px Arial'
+      c.fillStyle='white';c.font='bold 68px Display,"JetBrains Mono",monospace'
       c.fillText((i?'4AS':'1AR')[k],x,y+3)
     }
   }

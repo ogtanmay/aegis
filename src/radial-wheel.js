@@ -16,7 +16,7 @@ export function createRadialWheel({actions=[],sound}={}){
     const count=actions.length
     const radius=178
     el.innerHTML=`
-      <div style="position:relative;width:440px;height:440px;max-width:92vw;max-height:92vw;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;">
+      <div style="position:relative;width:440px;height:440px;max-width:92vw;max-height:92vw;display:flex;align-items:center;justify-content:center;font-family:Type,'JetBrains Mono',monospace;">
         <div style="position:absolute;inset:38px;border-radius:50%;border:2px solid rgba(92,236,255,.35);box-shadow:0 0 42px rgba(92,236,255,.16) inset;background:radial-gradient(circle,rgba(8,18,32,.78),rgba(6,12,24,.35));pointer-events:none;"></div>
         <button id="rwCenter" style="position:relative;z-index:2;width:118px;height:118px;border-radius:50%;border:2px solid #5cecff;background:radial-gradient(circle,#102b46,#071220);color:#dff8ff;font-weight:800;font-size:12px;letter-spacing:.12em;cursor:pointer;box-shadow:0 0 28px rgba(92,236,255,.45);">
           ARC MENU<br><span style="font-size:10px;opacity:.7;font-weight:600;">[Z / ESC]</span>

@@ -40,7 +40,7 @@ function daily(c){
   c.textAlign='center'
   c.fillStyle='#fff9e8';c.font='900 52px Georgia';c.fillText('DAILY',128,48,236)
   c.fillStyle='#283544';c.fillRect(0,60,256,6)
-  c.font='bold 11px Arial';c.fillText('ASTORIA    /    CITY EDITION',128,84)
+  c.font='bold 11px Type,"JetBrains Mono",monospace';c.fillText('ASTORIA    /    CITY EDITION',128,84)
   c.fillRect(13,91,230,2)
   c.font='bold 27px Georgia';c.fillText('A NEW SKYLINE',128,119,231)
   c.fillStyle='#8eadb6';c.fillRect(13,129,138,84)

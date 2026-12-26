@@ -542,7 +542,7 @@ export function createBossSystem(scene,{
     g.add(telegraph)
 
     return {
-      group:g,skel,gatlingRotor,plumeMat,plumes,
+      group:g,skel,gatlingRotor,plumeMat,plumes,glowMat,
       whips:whips.map(w=>w.holder),whipDrivers:whips,whipMat,
       escorts,barrier,barrierMat,telegraph,telegraphMat
     }
@@ -759,9 +759,13 @@ export function createBossSystem(scene,{
       fist.rotation.set(0,0,.08*s)
     }
 
+    if(rig.glowMat){
+      rig.glowMat.emissiveIntensity=b.flash>0?6.2:slamU>0?3.4+3.2*slamU:b.phase===2?3.5+.6*sin(time*8):2.6
+    }
     if(bodyMesh?.material?.emissive){
-      bodyMesh.material.emissive.setHex(b.flash>0?0xff9c6e:b.phase===2?0x3a120c:0x000000)
-      bodyMesh.material.emissiveIntensity=b.flash>0?b.flash*4.2:b.phase===2?.35:0
+      const warn=slamU>0
+      bodyMesh.material.emissive.setHex(b.flash>0?0xff9c6e:warn?0xff5a22:b.phase===2?0x3a120c:0x000000)
+      bodyMesh.material.emissiveIntensity=b.flash>0?b.flash*4.2:warn?(.28+.62*slamU)*(.75+.25*sin(time*24)):b.phase===2?.35:0
     }
     if(rig.gatlingRotor)rig.gatlingRotor.rotation.z+=dt*(b.strikeTimer>0?42:b.phase===2?16:7)
     rig.plumeMat.uniforms.clock.value=time
@@ -901,19 +905,21 @@ export function createBossSystem(scene,{
       if(dist3<slamRange&&verticalGap<8.5){
         boss.telegraphTimer=.85
         boss.attackCD=2.5
+        sound?.combat?.('charge')
+        fx?.flash?.(boss.pos.clone().setY(boss.pos.y+boss.height*.62),def.color,2.4,.18)
         if(def.id==='whiplash'){
-          notify?.('WHIPLASH   /   Sweeping plasma whip vortex incoming — Jump or Dodge [L]!',1.1)
+          notify?.('WHIPLASH   /   Sweeping plasma whip vortex incoming — Dodge or Evade!',1.1)
         }else if(def.id==='blizzard'){
-          notify?.('BLIZZARD   /   Sub-zero cryo floor surge — Airborne [Space]!',1.1)
+          notify?.('BLIZZARD   /   Sub-zero cryo floor surge — Stay Airborne!',1.1)
           onBossEffect?.('cryo_zone',boss)
         }else if(def.id==='crimson_dynamo'){
-          notify?.('CRIMSON DYNAMO   /   EMP Shock Ring charging — Guard [K]!',1.1)
+          notify?.('CRIMSON DYNAMO   /   EMP Shock Ring charging — Guard!',1.1)
         }else if(def.id==='iron_monger'){
-          notify?.('IRON MONGER   /   Seismic Ground Pound — Dodge [L]!',1.1)
+          notify?.('IRON MONGER   /   Seismic Ground Pound — Dodge!',1.1)
         }else if(def.id==='ultron'){
           notify?.('ULTRON PRIME   /   Vibranium Repulsor Pulse incoming!',1.1)
         }else{
-          notify?.(`${def.title}   /   Heavy attack incoming — Guard [K] or Dodge [L]!`,1.0)
+          notify?.(`${def.title}   /   Heavy attack incoming — Guard or Dodge!`,1.0)
         }
       }else{
         boss.attackCD=def.id==='iron_monger'?.55:def.id==='ultron'||def.id==='madame_masque'?.68:def.id==='hammer_drones'?.75:1.1

@@ -62,7 +62,7 @@ export function queueRails(parent,s,collision){
   const c=card.getContext('2d')
   c.fillStyle='#15364b';c.fillRect(0,0,512,128)
   c.strokeStyle='#ffcb73';c.lineWidth=7;c.strokeRect(5,5,502,118)
-  c.textAlign='center';c.textBaseline='middle';c.font='900 72px Arial';c.fillStyle='#ffefcb'
+  c.textAlign='center';c.textBaseline='middle';c.font='900 72px Display,"JetBrains Mono",monospace';c.fillStyle='#ffefcb'
   c.fillText('TICKETS',256,68)
   const tex=new T.CanvasTexture(card);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
   const sign=new T.Mesh(new T.PlaneGeometry(3.21,.803),new T.MeshBasicMaterial({map:tex}))

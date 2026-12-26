@@ -31,6 +31,22 @@ async function decodeProbe([width,height,hdr,encoded]){
   return tex
 }
 const V=T.Vector3
+export function collectHiddenCompileRoots(roots){
+  const hidden=[]
+  const seen=new Set()
+  const walk=node=>{
+    if(!node||seen.has(node))return
+    seen.add(node)
+    if(!node.isLight&&node.visible===false)hidden.push(node)
+    if(Array.isArray(node.children)){
+      for(const child of node.children)walk(child)
+    }
+  }
+  if(Array.isArray(roots)){
+    for(const root of roots)walk(root)
+  }
+  return hidden
+}
 export async function makeView(canvas,video) {
   const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false})
   const fx=optics(renderer)
@@ -305,6 +321,26 @@ export async function makeView(canvas,video) {
     scene.userData.frameInfo=fx.render(scene,camera,speed,turn,dusk.value,time,inArctic)
     weather.hide()
   }
+  function afterDraw(cb){
+    if(!isSoftwareGl)return requestAnimationFrame(cb)
+    const gl=renderer.getContext()
+    if(typeof gl?.fenceSync==='function'){
+      const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+      gl.flush()
+      const poll=()=>{
+        const state=sync?gl.getSyncParameter(sync,gl.SYNC_STATUS):gl.SIGNALED
+        if(state===gl.UNSIGNALED){
+          setTimeout(poll,5)
+        }else{
+          if(sync)gl.deleteSync(sync)
+          setTimeout(()=>cb(performance.now()),80)
+        }
+      }
+      setTimeout(poll,5)
+      return 0
+    }
+    return setTimeout(()=>cb(performance.now()),80)
+  }
   // Compile the actual linear-light programs while the hangar is visible.
   // Never reparent the pilot or render the city over the menu during preflight.
   let preparing
@@ -312,21 +348,44 @@ export async function makeView(canvas,video) {
     if(preparing)return preparing
     const next=()=>new Promise(done=>requestAnimationFrame(done))
     const queue=async()=>{
-      await next();await next()
-      if(!active()||!renderer.extensions.has('KHR_parallel_shader_compile'))return
-      const extra=[...(scene.userData.flightPrograms||[]),...(preload?.()||[])]
-      const prev=renderer.getRenderTarget(),jobs=[]
+      await next()
+      const extra=[...(scene.userData.flightPrograms||[]),...(preload?.()||[])].filter(Boolean)
+      const roots=[scene,...extra,...(lead&&lead.parent!==scene?[lead]:[])]
+      const hidden=collectHiddenCompileRoots(roots)
+      const hasKhr=renderer.extensions.has('KHR_parallel_shader_compile')
+      const prev=renderer.getRenderTarget()
+      let compiled=0
       try{
+        for(const node of hidden)node.visible=true
         renderer.setRenderTarget(reflected)
-        jobs.push(renderer.compileAsync(scene,camera))
-        for(const root of extra)jobs.push(renderer.compileAsync(root,camera,scene))
-        if(lead&&lead.parent!==scene)jobs.push(renderer.compileAsync(lead,camera,scene))
+        if(hasKhr){
+          const jobs=[renderer.compileAsync(scene,camera)]
+          for(const root of extra)jobs.push(renderer.compileAsync(root,camera,scene))
+          if(lead&&lead.parent!==scene)jobs.push(renderer.compileAsync(lead,camera,scene))
+          compiled=jobs.length
+          await Promise.all(jobs)
+        }else{
+          renderer.compile(scene,camera)
+          compiled++
+          for(const root of extra){
+            await next()
+            renderer.compile(root,camera,scene)
+            compiled++
+          }
+          if(lead&&lead.parent!==scene){
+            await next()
+            renderer.compile(lead,camera,scene)
+            compiled++
+          }
+        }
+        fx.warmOptics?.(scene,camera)
+        fx.warmClouds(scene,camera)
       }finally{
+        for(const node of hidden)node.visible=false
         renderer.setRenderTarget(prev)
       }
-      await Promise.all(jobs)
-      if(!active())return
-      fx.warmClouds(scene,camera)
+      scene.userData.warmStats={compiled,hiddenRevealed:hidden.length,parallel:hasKhr}
+      if(!active())return scene.userData.warmStats
       // KHR finishes program compilation, but VAOs and instance buffers
       // are still lazy. Exercise the launch views offscreen, one per RAF.
       const probe=new T.PerspectiveCamera(83,1.78,.07,4200)
@@ -349,6 +408,7 @@ export async function makeView(canvas,video) {
           renderer.setRenderTarget(dest)
         }
       }
+      return scene.userData.warmStats
     }
     preparing=queue()
     return preparing
@@ -392,5 +452,5 @@ export async function makeView(canvas,video) {
     }
     dirty=true
   }
-  return {scene,camera,renderer,render,configure,sunset,setArcticMode,warm,primePark,weather,get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
+  return {scene,camera,renderer,render,configure,sunset,setArcticMode,warm,afterDraw,primePark,weather,get isSoftwareGl(){return isSoftwareGl},get dusk(){return dusk.value===1},get arctic(){return inArctic},showcase:hall=>fx.render(hall,camera),shadow:()=>dirty=true,scale(s){if(s!==ratio){ratio=s;resize()}}}
 }

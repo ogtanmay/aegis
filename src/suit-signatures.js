@@ -42,7 +42,7 @@ export function createSuitSignatures({scene,fx,sound,notify,damageArea,heal,setP
   let cooldown=0
   let swarmActive=false
 
-  function trigger({kit,pos,vel,heading,stormActive=false,trace}={}){
+  function trigger({kit,pos,vel,heading,camPos,camDir,stormActive=false,trace}={}){
     if(cooldown>0){
       notify?.(`Signature recharging   /   ${cooldown.toFixed(1)}s`,.8)
       return false
@@ -50,7 +50,8 @@ export function createSuitSignatures({scene,fx,sound,notify,damageArea,heal,setP
     const meta=getSuitSignature(kit?.title)
     cooldown=meta.cd
     const origin=pos.clone().setY(pos.y+1.35)
-    const dir=heading.clone().normalize()
+    const aimOrig=camPos?camPos.clone():origin
+    const dir=(camDir||heading).clone().normalize()
 
     if(veronica?.active||meta.id==='hb_thunderclap'){
       if(veronica?.active&&veronica.thunderclap){
@@ -67,11 +68,12 @@ export function createSuitSignatures({scene,fx,sound,notify,damageArea,heal,setP
 
     if(meta.id==='mk85_lightning'){
       const stormMult=stormActive?1.55:1.0
-      const end=trace?.(origin,dir,85,0.4,true)?.point??origin.clone().addScaledVector(dir,85)
+      const end=trace?.(aimOrig,dir,120,0.4,true)?.point??aimOrig.clone().addScaledVector(dir,120)
+      const fireDir=end.clone().sub(origin).normalize()
       fx?.beam?.(origin,end,stormActive?0x9ef6ff:0x4ceeff,stormActive?3.2:2.2)
       fx?.wave?.(end,stormActive?24:18)
       fx?.flash?.(origin,0x8ef8ff,stormActive?4.2:2.8,.28)
-      damageArea?.(end,stormActive?20:15,155*stormMult,dir,'beam',true)
+      damageArea?.(end,stormActive?20:15,155*stormMult,fireDir,'beam',true)
       sound?.lightning?.()
       sound?.impact?.(true)
       onShake?.(.18,.24)
@@ -85,7 +87,8 @@ export function createSuitSignatures({scene,fx,sound,notify,damageArea,heal,setP
         s.active=true;s.t=0;s.origin.copy(origin);s.dir.copy(dir);s.mesh.visible=true
       }
       sound?.trick?.('dash')
-      damageArea?.(origin.clone().addScaledVector(dir,12),14,95,dir,'pulse',true)
+      const focus=trace?.(aimOrig,dir,85,0.4,true)?.point??origin.clone().addScaledVector(dir,12)
+      damageArea?.(origin.clone().lerp(focus,Math.min(1,16/Math.max(1,origin.distanceTo(focus)))),14,95,dir,'pulse',true)
       notify?.('MARK 42   /   Prehensile Armor Swarm deployed!',1.5)
       return true
     }
@@ -126,12 +129,16 @@ export function createSuitSignatures({scene,fx,sound,notify,damageArea,heal,setP
     }
 
     if(meta.id==='cent_rail'){
+      const right=new V(dir.z,0,-dir.x)
+      if(right.lengthSq()<1e-6)right.set(1,0,0)
+      else right.normalize()
       for(let i=-1;i<=1;i++){
-        const spread=new V(-dir.z,0,dir.x).multiplyScalar(i*0.07)
+        const spread=right.clone().multiplyScalar(i*0.045)
         const d=dir.clone().add(spread).normalize()
-        const end=trace?.(origin,d,95,0.2,true)?.point??origin.clone().addScaledVector(d,95)
+        const end=trace?.(aimOrig,d,130,0.2,true)?.point??aimOrig.clone().addScaledVector(d,130)
+        const fireDir=end.clone().sub(origin).normalize()
         fx?.beam?.(origin,end,0xffdf6a,1.2)
-        damageArea?.(end,10,65,d,'pulse',true)
+        damageArea?.(end,10,65,fireDir,'pulse',true)
       }
       sound?.sonicBoom?.()
       onShake?.(.14,.18)

@@ -79,7 +79,7 @@ export function createKeybindManager({storage=globalThis.localStorage,notify,sou
   function render(){
     if(!el)return
     el.innerHTML=`
-      <div style="width:min(560px,92vw);max-height:84vh;overflow:auto;background:linear-gradient(160deg,rgba(8,14,24,.97),rgba(14,20,34,.96));border:1px solid rgba(92,236,255,.38);border-radius:14px;padding:20px 22px;color:#edf6ff;font-family:system-ui,-apple-system,sans-serif;box-shadow:0 24px 64px rgba(0,0,0,.65);">
+      <div style="width:min(560px,92vw);max-height:84vh;overflow:auto;background:linear-gradient(160deg,rgba(8,14,24,.97),rgba(14,20,34,.96));border:1px solid rgba(92,236,255,.38);border-radius:14px;padding:20px 22px;color:#edf6ff;font-family:Type,'JetBrains Mono',monospace;box-shadow:0 24px 64px rgba(0,0,0,.65);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <div>
             <div style="font-size:11px;letter-spacing:.18em;color:#5cecff;font-weight:700;">CONTROL MAPPING</div>

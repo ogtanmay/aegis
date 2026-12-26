@@ -271,7 +271,7 @@ export function midway(parent,hitbox){
     const height=top?128:320
     g.fillStyle=background;g.fillRect(0,top,2048,height)
     g.textBaseline='middle';g.fillStyle=ink
-    g.font='900 '+height*.91+'px Arial'
+    g.font='900 '+height*.91+'px Display,"JetBrains Mono",monospace'
     const tw=g.measureText(title).width
     g.save();g.translate(64,top+height*.535);g.scale(1920/tw,1);g.fillText(title,0,0);g.restore()
     const offset=p.length/3

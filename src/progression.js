@@ -142,7 +142,7 @@ export function createProgression({storage=globalThis.localStorage,notify,sound,
     const pct=Math.min(100,Math.round((state.xp/need)*100))
     const col=activeReactorColor()
     el.innerHTML=`
-      <div style="width:min(680px,92vw);max-height:86vh;overflow:auto;background:linear-gradient(160deg,rgba(8,14,24,.96),rgba(14,22,36,.95));border:1px solid ${col.css}66;border-radius:14px;padding:20px 22px;color:#edf6ff;font-family:system-ui,-apple-system,sans-serif;box-shadow:0 24px 64px rgba(0,0,0,.65);">
+      <div style="width:min(680px,92vw);max-height:86vh;overflow:auto;background:linear-gradient(160deg,rgba(8,14,24,.96),rgba(14,22,36,.95));border:1px solid ${col.css}66;border-radius:14px;padding:20px 22px;color:#edf6ff;font-family:Type,'JetBrains Mono',monospace;box-shadow:0 24px 64px rgba(0,0,0,.65);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <div>
             <div style="font-size:11px;letter-spacing:.18em;color:${col.css};font-weight:700;">STARK TECH PROGRESSION</div>

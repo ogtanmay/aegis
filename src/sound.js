@@ -832,10 +832,26 @@ export function audio(){
     cue(t,'burst',.82,.72,0,.22)
     cue(t+.05,'whoosh',.58,.64,0,.42)
   }
+  let lastLockChime=-10
+  function lockChime(){
+    if(!ctx||!enabled)return
+    const t=ctx.currentTime
+    if(t-lastLockChime<.28)return
+    lastLockChime=t
+    const osc=ctx.createOscillator(),g=gain(0)
+    osc.type='sine'
+    osc.frequency.setValueAtTime(1040,t)
+    osc.frequency.exponentialRampToValueAtTime(1560,t+.065)
+    g.gain.setValueAtTime(.0001,t)
+    g.gain.linearRampToValueAtTime(.065*mix.ui,t+.012)
+    g.gain.exponentialRampToValueAtTime(.0001,t+.12)
+    osc.connect(g);g.connect(buses.ui)
+    osc.start(t);osc.stop(t+.13)
+  }
   function toggle(){
     setMuted(!muted)
     return !muted
   }
-  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,thunderclap,lightning,sonicBoom,
+  return {init,prepare,suit,update,impact,prime,shot,click,latch,toggle,trick,collapse,combat,thunderclap,lightning,sonicBoom,lockChime,
     getMix:()=>({...mix}),setMix,setMuted,get muted(){return muted}}
 }

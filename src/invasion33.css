@@ -1,5 +1,5 @@
 body:not([data-mode=play]) #iv33,body.knocked #iv33,#iv33 [hidden],#iv33[hidden],#iv33:not([data-phase=won]) .iv33-win,#iv33[data-phase=won] :is(.iv33-title,.iv33-mark,.iv33-contact){display:none}
-#iv33{position:fixed;inset:0;pointer-events:none;color:#f5fbff;font:600 12px/1.1 Type,sans-serif;letter-spacing:.105em;text-transform:uppercase;text-shadow:0 2px 6px #030e24;z-index:2;--signal:#ffd18e;--bar:#f4ae59}
+#iv33{position:fixed;inset:0;pointer-events:none;color:#f5fbff;font:600 12px/1.1 Type,'JetBrains Mono',monospace;letter-spacing:.105em;text-transform:uppercase;text-shadow:0 2px 6px #030e24;z-index:2;--signal:#ffd18e;--bar:#f4ae59}
 #iv33[data-phase=closing],#iv33[data-phase=won]{--signal:#95eeff}
 .iv33-title,.iv33-contact,.iv33-win{position:absolute;left:50%;transform:translateX(-50%);background:linear-gradient(100deg,#081529b8,#081125ec 66%,#1a2543bb);clip-path:polygon(0 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px))}
 .iv33-title{top:max(2.8vh,env(safe-area-inset-top));width:236px;display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 16px 10px;gap:6px;border-top:1px solid #d5faff50}
@@ -16,7 +16,7 @@ body:not([data-mode=play]) #iv33,body.knocked #iv33,#iv33 [hidden],#iv33[hidden]
 .iv33-mark span{display:none}
 .iv33-mark.focus span{display:block;position:absolute;white-space:nowrap;transform:translateX(-50%);background:#05132dbf;letter-spacing:.04em;font-size:11px;padding:3px 5px}
 .iv33-win{top:24%;min-width:300px;text-align:center;padding:18px 40px;border-top:2px solid var(--signal)}
-.iv33-win strong{display:block;font:800 clamp(26px,4vw,48px)/1.2 Display,sans-serif;margin:4px 0}
+.iv33-win strong{display:block;font:800 clamp(26px,4vw,48px)/1.2 Display,'JetBrains Mono',monospace;margin:4px 0}
 .iv33-win span{color:var(--signal);letter-spacing:.22em}
 .iv33-win small{font-size:11px}
 @media(max-height:550px),(max-width:760px){

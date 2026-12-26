@@ -18,7 +18,7 @@ export function makeCourse(scene){
  let i=-1,seconds=0,prev=new V()
  function clear(){plane.visible=false;next.visible=false;i=-1;race.textContent='';marker.textContent=''}
  function start(pos){clear();i=0;seconds=0;prev.copy(pos)}
- function update(dt,pos,camera,notify,ping){
+ function update(dt,pos,camera,notify,ping,onFinish){
   if(i<0)return
   seconds+=dt
   let g=gates[i]
@@ -28,7 +28,9 @@ export function makeCourse(scene){
     i++;ping()
     if(i===gates.length){
       const result=seconds.toFixed(2)
-      clear();notify('Finish   /   '+result+' s',6)
+      const rec=onFinish?.(seconds)
+      const tag=rec?.isRecord?'   ·   NEW RECORD!':rec?.best?`   ·   BEST ${rec.best.toFixed(2)} s`:''
+      clear();notify('Finish   /   '+result+' s'+tag,6)
       return
     }
     g=gates[i]

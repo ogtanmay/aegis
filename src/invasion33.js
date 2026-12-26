@@ -503,6 +503,10 @@ export function invasion33(scene,hooks={}){
    }
    u.shots++
    u.attack=.001
+   if(u.kind==='capital'||u.kind==='fighter'||u.kind==='archer'){
+     u.flash=max(u.flash,.55)
+     if(u.pos.distanceToSquared(eye)<190**2&&age>=(u.cueAt||0)){u.cueAt=age+1.4;hooks.cue?.('charge')}
+   }
  }
  function strike(u,cfg){
    const big=u.kind==='capital',close=cfg.range<5

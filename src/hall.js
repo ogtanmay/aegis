@@ -46,7 +46,7 @@ function makeSabbathTeeTexture(){
   ctx.fillStyle='#d89c3a'
   ctx.fillRect(28,24,200,22)
   ctx.fillStyle='#191b20'
-  ctx.font='900 17px Arial, sans-serif'
+  ctx.font='900 17px Display,"JetBrains Mono",monospace'
   ctx.textAlign='center'
   ctx.fillText('TOUR  1978',128,41)
   // Crimson & gold swept aviation wings flanking the Arc Reactor center
@@ -818,7 +818,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       ctx.font='700 26px monospace'
       ctx.fillStyle=selected?'#4d2e08':'#9ec9e6'
       ctx.fillText(String(suitIdx+1).padStart(2,'0'),22,50)
-      ctx.font='800 28px Arial, sans-serif'
+      ctx.font='800 28px Display,"JetBrains Mono",monospace'
       ctx.fillStyle=selected?'#1a1106':'#f2f9ff'
       ctx.fillText(s.title.toUpperCase(),74,51,294)
       tex.needsUpdate=true

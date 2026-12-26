@@ -337,5 +337,19 @@ export function optics(renderer){
     pass(air.mat,air.target)
   }finally{renderer.setRenderTarget(prior)}
  }
- return {render,configure,warmClouds,get isSoftwareGl(){return isSoftwareGl}}
+ function warmOptics(){
+  const priorTarget=renderer.getRenderTarget()
+  const priorMat=quad.material
+  try{
+    renderer.setRenderTarget(glow)
+    for(const mat of [bright,blur,streakMat,lens,air.mat]){
+      quad.material=mat
+      renderer.compile(full,eye)
+    }
+  }finally{
+    quad.material=priorMat
+    renderer.setRenderTarget(priorTarget)
+  }
+ }
+ return {render,configure,warmClouds,warmOptics,get isSoftwareGl(){return isSoftwareGl}}
 }

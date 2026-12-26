@@ -109,17 +109,17 @@ const hardware={
   Manta:{carry:.86,tip:'Release Shift and hold W to glide at speed.'},
   Citadel:{gauntlet:1.35,guard:.09,tip:'Punches hit 35% harder. Guard blocks 91% of damage.'},
   Comet:{throttle:7.8,run:5.4,sprint:9.45,tip:'Reach full thrust faster. Sprint speed is 25% lower.'},
-  'Mark 50':{guard:.075,nano:true,tip:'Y Nanoblades · 7 Rotary gun · I Rockets · 8 Hammer · 9 Shield · 0 Crab · Enter Displacer.'},
-  'Bleeding Edge':{guard:.065,nano:true,carry:.94,tip:'Comic Bleeding Edge nanotech. Y Blades · 7 Gun · I Rockets · 8–0 & Enter adaptive weapons.'},
-  'Mark 47':{throttle:4.8,run:7.2,sprint:13.1,guard:.21,carry:.08,modularPod:true,veronica:true,tip:'Modular combat armor. I fires twin micro-rockets · Enter summons Veronica Hulkbuster drop.'},
-  'Mark 85':{guard:.085,nano:true,refocuser:true,veronica:true,carry:.12,throttle:4.5,tip:'Endgame nanotech. Dorsal Lightning Refocuser widens 8 Nanohammer and boosts 7/I/0/Enter weapons.'},
+  'Mark 50':{guard:.075,nano:true,tip:'Nanotech arsenal: Nanoblades, Rotary Gun, Rocket Pods, Nanohammer, Shield, Crab Cannon & Displacer (Skill Wheel + F).'},
+  'Bleeding Edge':{guard:.065,nano:true,carry:.94,tip:'Comic Bleeding Edge nanotech with full adaptive forearm & dorsal weapons via Skill Wheel + F.'},
+  'Mark 47':{throttle:4.8,run:7.2,sprint:13.1,guard:.21,carry:.08,modularPod:true,veronica:true,tip:'Modular combat armor with twin micro-rockets (Skill Wheel + F) and Veronica Hulkbuster orbital drop (Ctrl+V).'},
+  'Mark 85':{guard:.085,nano:true,refocuser:true,veronica:true,carry:.12,throttle:4.5,tip:'Endgame nanotech. Dorsal Lightning Refocuser widens Nanohammer and supercharges all Skill Wheel + F weapons.'},
   Starboost:{throttle:5.4,carry:.38,highAltitude:true,tip:'Mark 39 sub-orbital armor. Highest top speed, twin dorsal boosters, and rapid recharge above 120 m.'},
-  Hulkbuster:{gauntlet:1.65,guard:.06,throttle:3.6,run:6.2,sprint:11.8,hulkbuster:true,heavySlam:true,tip:'Mark 44 heavy exo-frame. +65% punch force, juggernaut charge smashes targets, 8/Enter seismic breaker.'},
-  Rescue:{guard:.07,carry:.91,throttle:5.0,rescueDrones:true,tip:'Mark 49 drone defense armor. 0 deploys 6 escort drones · 9 projects wide repair barrier.'},
-  Stealth:{guard:.14,carry:.42,throttle:5.2,stealthCamo:true,blades:true,tip:'Mark 15 Sneaky. Enter toggles optical camo to drop locks and deal 2.2× ambush hits · Y stealth blades.'},
-  'Silver Centurion':{gauntlet:1.25,guard:.11,throttle:4.4,centurion:true,blades:true,modularPod:true,rotaryGun:true,autoTurret:true,tip:'Mark 33 heavy munitions. Y energizer blades · 0 auto-tracking shoulder gatling · 7 wrist gun · I missiles.'},
-  'Model 51':{guard:.1,throttle:5.3,carry:.35,rivals:true,highAltitude:true,tip:'LMB Repulsor Blast · RMB/1 Unibeam · Y Blades · T Lift/Throw Car · E Overdrive · F Micro-Missiles · Q Pulse Cannon · J Melee · K Guard · 9 Nano Shield.'},
-  'Mark 42':{guard:.085,nano:true,modularPod:true,prehensile:true,veronica:true,throttle:4.7,carry:.22,tip:'Iron Man 3 Prodigal Son armor. Prehensile gold/crimson flaps · Y Blades · 7 Gun · I Rockets · 8–0 & Enter modular weapons.'}
+  Hulkbuster:{gauntlet:1.65,guard:.06,throttle:3.6,run:6.2,sprint:11.8,hulkbuster:true,heavySlam:true,tip:'Mark 44 heavy exo-frame. +65% punch force, juggernaut charge smashes targets, Skill Wheel + F Thunderclap & Seismic Slam.'},
+  Rescue:{guard:.07,carry:.91,throttle:5.0,rescueDrones:true,tip:'Mark 49 drone defense armor. Skill Wheel + F deploys 6 escort drones and wide repair barrier.'},
+  Stealth:{guard:.14,carry:.42,throttle:5.2,stealthCamo:true,blades:true,tip:'Mark 15 Sneaky. Optical camo drops locks and deals 2.2× ambush hits · stealth blades (Skill Wheel + F).'},
+  'Silver Centurion':{gauntlet:1.25,guard:.11,throttle:4.4,centurion:true,blades:true,modularPod:true,rotaryGun:true,autoTurret:true,tip:'Mark 33 heavy munitions. Energizer blades, auto-tracking shoulder gatling, wrist gun & missiles (Skill Wheel + F).'},
+  'Model 51':{guard:.1,throttle:5.3,carry:.35,rivals:true,highAltitude:true,tip:'LMB Repulsor Blast · RMB Unibeam · J Melee · K Guard · Skill Wheel + F: Missiles, Chrono Blade, Overdrive, Nano Shield & Maximum Pulse.'},
+  'Mark 42':{guard:.085,nano:true,modularPod:true,prehensile:true,veronica:true,throttle:4.7,carry:.22,tip:'Iron Man 3 Prodigal Son armor. Prehensile gold/crimson flaps and full modular nanotech weapons (Skill Wheel + F).'}
 }
 export const suits=manifest.map(([title,spec,cruise,boost,damage,charge,jet],i)=>({
  title,spec,cruise,boost,damage,charge,jet,color:finishes[i][7],

@@ -46,7 +46,7 @@ export function createPhotoMode({camera,canvas,notify,sound}={}){
   function renderBar(){
     if(!el)return
     el.innerHTML=`
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(7,13,24,.9);border:1px solid rgba(92,236,255,.4);color:#eef8ff;font-family:system-ui,-apple-system,sans-serif;font-size:12px;box-shadow:0 14px 40px rgba(0,0,0,.55);">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(7,13,24,.9);border:1px solid rgba(92,236,255,.4);color:#eef8ff;font-family:Type,'JetBrains Mono',monospace;font-size:12px;box-shadow:0 14px 40px rgba(0,0,0,.55);">
         <span style="color:#5cecff;font-weight:800;letter-spacing:.12em;">PHOTO MODE</span>
         <span style="opacity:.7;">WASD / Space / C · Drag Orbit</span>
         <label style="display:flex;align-items:center;gap:5px;">FOV

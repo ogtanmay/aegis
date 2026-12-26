@@ -156,10 +156,10 @@ function padUI(doc){
  style.textContent=[
   'body[data-input=gamepad] :is(#menu,dialog,#ko) :focus,body[data-input=gamepad] label:has(input:focus){outline:3px solid #ffca66!important;outline-offset:3px;box-shadow:0 0 0 3px #102535,0 0 21px #ffcd5255!important}',
   'body[data-input=gamepad] .equip span[data-pad-label]{font-size:0}',
-  'body[data-input=gamepad] .equip span[data-pad-label]::after{content:attr(data-pad-label);font:700 clamp(9px,.86vw,14px)/1 Type,"Segoe UI Symbol",sans-serif;letter-spacing:0;white-space:nowrap}',
+  'body[data-input=gamepad] .equip span[data-pad-label]::after{content:attr(data-pad-label);font:700 clamp(9px,.86vw,14px)/1 Type,\'JetBrains Mono\',"Segoe UI Symbol",monospace;letter-spacing:0;white-space:nowrap}',
   'body[data-input=gamepad] #hints span{white-space:nowrap}',
   'body[data-input=gamepad] #reference kbd{white-space:normal;overflow-wrap:anywhere}',
-  'body[data-input=gamepad] :is(#trickList,#reference,#coach,#help,#ride) kbd,body[data-input=gamepad] #hints span{font-family:Type,"Segoe UI Symbol",sans-serif}'
+  'body[data-input=gamepad] :is(#trickList,#reference,#coach,#help,#ride) kbd,body[data-input=gamepad] #hints span{font-family:Type,\'JetBrains Mono\',"Segoe UI Symbol",monospace}'
  ].join('\n')
  doc.head.append(style)
  const equip=doc.querySelector('#bottom .equip')

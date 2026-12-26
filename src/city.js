@@ -286,7 +286,7 @@ export function createCity(scene) {
   function banner(text,paper,ink) {
     return signTexture((c,n)=>{
       c.fillStyle=paper; c.fillRect(0,0,n,n)
-      c.fillStyle=ink;c.font='bold 58px Arial';c.textAlign='center'
+      c.fillStyle=ink;c.font='bold 58px Type,"JetBrains Mono",monospace';c.textAlign='center'
       c.save();c.scale(1,3.09);c.fillText(text,n/2,61,n*.88);c.restore()
       c.lineWidth=4;c.strokeStyle=ink;c.strokeRect(4,9,248,238)
     })
@@ -752,7 +752,7 @@ export function createCity(scene) {
   const numberplate=banner('N7  21B','#ffc856','#141516')
   const livery=signTexture(c=>{
     c.fillStyle='#11161a'; c.beginPath(); c.arc(128,128,124,0,Math.PI*2);c.fill()
-    c.fillStyle='#ffc135'; c.font='900 188px Arial';c.fillText('T',70,195)
+    c.fillStyle='#ffc135'; c.font='900 188px Display,"JetBrains Mono",monospace';c.fillText('T',70,195)
   })
   const mouldings=pool(coachwork([[-.5,.4,-.44,.44,.12],[-.35,.49,-.5,.5,.15],[.3,.5,-.5,.5,.15],[.5,.415,-.41,.41,.13]],2),enamel)
   function sedan(o,alongX,sign,paint,taxi,detailed) {
@@ -948,7 +948,7 @@ export function createCity(scene) {
         c.lineWidth=r===122?6:3;c.beginPath();c.arc(0,0,r,0,6.29);c.stroke()
       }
       c.fillStyle='#303137'; c.fillRect(-77,-15,154,30)
-      c.fillStyle='#939495';c.font='bold 22px Arial';c.fillText('CITY SEWER',-68,7)
+      c.fillStyle='#939495';c.font='bold 22px Type,"JetBrains Mono",monospace';c.fillText('CITY SEWER',-68,7)
     })}))
   function bin(x,z) {
     const obj=object(x,.601,z,.79,1.2,.79,'bin')

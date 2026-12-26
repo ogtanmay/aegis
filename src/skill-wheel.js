@@ -3,6 +3,21 @@
 // and press F to fire the currently selected skill.
 // Adapts completely to all suits, Hulkbuster, Model 51, update tactical binds, and City Patrol mode.
 
+// Pure helper: pick the nearest radial skill index from a cursor offset (dx, dy)
+// relative to wheel center. Returns -1 when inside the deadzone center circle.
+export function pickSkillByOffset(dx,dy,count,deadzone=64){
+  if(!count||Math.hypot(dx,dy)<deadzone)return -1
+  const twoRing=count>16
+  const dist=Math.hypot(dx,dy)
+  const ringIdx=twoRing?(dist>215?1:0):0
+  const ringCount=twoRing?(ringIdx===0?Math.ceil(count/2):Math.floor(count/2)):count
+  const angleOffset=twoRing&&ringIdx===1?(Math.PI/ringCount):0
+  let angle=Math.atan2(dy,dx)+Math.PI/2-angleOffset
+  angle=((angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2)
+  const posInRing=Math.round(angle/(Math.PI*2)*ringCount)%ringCount
+  return twoRing?Math.min(count-1,posInRing*2+ringIdx):posInRing
+}
+
 export function buildSkillList(kit,{hulkbuster=false,inPatrol=false}={}){
   const list=[]
   if(hulkbuster){
@@ -93,7 +108,7 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
     badge=document.createElement('div')
     badge.id='equippedSkillChip'
     badge.hidden=true
-    badge.style.cssText='position:fixed;right:3.5%;bottom:4.5%;z-index:26;display:none;opacity:0;align-items:center;gap:10px;padding:9px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(7,15,28,.86),rgba(10,20,36,.82));border:1px solid rgba(92,236,255,.36);backdrop-filter:blur(8px);color:#eef8ff;font-family:system-ui,-apple-system,sans-serif;pointer-events:none;box-shadow:0 8px 28px rgba(0,0,0,.45);transition:transform .14s ease,border-color .14s ease,opacity .16s ease;'
+    badge.style.cssText="position:fixed;right:3.5%;bottom:4.5%;z-index:26;display:none;opacity:0;align-items:center;gap:10px;padding:9px 14px;border-radius:12px;background:linear-gradient(135deg,rgba(7,15,28,.86),rgba(10,20,36,.82));border:1px solid rgba(92,236,255,.36);backdrop-filter:blur(8px);color:#eef8ff;font-family:Type,'JetBrains Mono',monospace;pointer-events:none;box-shadow:0 8px 28px rgba(0,0,0,.45);transition:transform .14s ease,border-color .14s ease,opacity .16s ease;"
     badge.innerHTML=`
       <span data-dot style="width:10px;height:10px;border-radius:50%;background:#5cecff;box-shadow:0 0 10px #5cecff;flex:none;"></span>
       <span style="display:flex;flex-direction:column;line-height:1.12;min-width:124px;">
@@ -110,13 +125,14 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
     el=document.createElement('div')
     el.id='skillWheelOverlay'
     el.hidden=true
-    el.style.cssText='position:fixed;inset:0;z-index:88;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(5,12,24,.5),rgba(2,6,14,.8));backdrop-filter:blur(5px);font-family:system-ui,-apple-system,sans-serif;user-select:none;'
+    el.style.cssText="position:fixed;inset:0;z-index:88;display:none;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(5,12,24,.5),rgba(2,6,14,.8));backdrop-filter:blur(5px);font-family:Type,'JetBrains Mono',monospace;user-select:none;"
     document.body.appendChild(el)
     el.addEventListener('pointerdown',e=>{
       if(e.button===1){e.preventDefault();close(true);return}
       const btn=e.target.closest?.('[data-skill-idx]')
       if(btn){
         selectedIdx=Number(btn.dataset.skillIdx)
+        hoveredIdx=selectedIdx
         const list=currentList()
         if(list[selectedIdx])onSelect?.(list[selectedIdx])
         sound?.click?.()
@@ -125,6 +141,17 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
         return
       }
       if(e.target===el)close(true)
+    })
+    el.addEventListener('pointermove',e=>{
+      if(!open||e.target.closest?.('[data-skill-idx]'))return
+      const list=currentList()
+      if(!list.length)return
+      const rect=el.getBoundingClientRect()
+      const idx=pickSkillByOffset(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2,list.length,68)
+      if(idx>=0&&idx!==hoveredIdx){
+        hoveredIdx=idx
+        renderWheel()
+      }
     })
   }
 
@@ -204,6 +231,7 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
           <div style="font-size:13.5px;font-weight:800;color:#fff;margin-top:2px;">${activeItem.label}</div>
           <div style="font-size:10px;color:#9cc4dc;margin-top:3px;line-height:1.25;">${activeItem.desc||''}</div>
           <div style="font-size:9px;letter-spacing:.12em;color:${activeCd>0.05?'#ffbf5a':'#5cecff'};margin-top:5px;font-weight:800;">${activeCd>0.05?activeCd.toFixed(1)+'S CD':'CLICK / F TO USE'}</div>
+          <div style="font-size:8px;letter-spacing:.14em;color:#7fb8d4;margin-top:4px;opacity:.85;">0.25× TACTICAL SLOW</div>
         </div>
         ${segs}
       </div>

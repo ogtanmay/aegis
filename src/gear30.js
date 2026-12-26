@@ -553,7 +553,7 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
       const ring=new T.Mesh(new T.TorusGeometry(.032,.007,7,16),gold)
       ring.rotation.x=Math.PI/2;ring.position.set(side*.052,-.155,-.012);cuff.add(ring)
       modules.push({mesh:cuff,parent:limb.wrist,s:side,driver(mesh,_s,k,state){
-        const raw=state.showcase||state.statue?0:(state.rivalsOverdrive||0)
+        const raw=state.showcase||state.statue?0:Math.max(state.rivalsOverdrive||0,state.rivalsUnibeam||0,state.rivalsPulse||0)
         const open=ease(raw)
         mesh.visible=open>.015
         if(!mesh.visible)return

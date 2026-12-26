@@ -43,7 +43,7 @@ body[data-mode=pause] #settingsOpen{display:none}
 .s-track output{min-width:3.7em;text-align:right;font-variant-numeric:tabular-nums;color:var(--ice)}
 #s-guide{margin:0;display:grid;gap:0 20px;grid-template-columns:repeat(2,minmax(0,1fr))}
 #s-guide div{padding:12px 0;border-bottom:1px solid #bbe1ff26}
-#s-guide dt{font:700 .95em Type,"Segoe UI Symbol",sans-serif;color:var(--accent)}
+#s-guide dt{font:700 .95em Type,'JetBrains Mono',"Segoe UI Symbol",monospace;color:var(--accent)}
 #s-guide dd{margin:3px 0 0;line-height:1.45}
 .s-bottom{gap:10px;padding:clamp(12px,2.2vh,21px) 0;border-top:1px solid #afdfff36;border-bottom:none}
 #settings32 #s-done{background:linear-gradient(#ffda85,#ffb949);color:#171818;min-width:120px;padding:0 20px;height:43px;letter-spacing:.04em}

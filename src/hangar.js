@@ -111,11 +111,11 @@ function plaque(i,name,color,plate){
     }
     g.fillStyle=on?'#29170c':'#f0f8ff'
     if(compact){
-      g.font='bold 74px Arial';g.textAlign='center'
+      g.font='bold 74px Display,"JetBrains Mono",monospace';g.textAlign='center'
       g.fillText(name.toUpperCase(),259,80,463)
       g.textAlign='left'
     }else{
-      g.font='bold 55px Arial'
+      g.font='bold 55px Type,"JetBrains Mono",monospace'
       g.fillText(name.toUpperCase(),153,71,338)
     }
     map.needsUpdate=true

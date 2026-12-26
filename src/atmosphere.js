@@ -130,7 +130,7 @@ export function createAtmosphereAndUnibeam(scene,{
     iceLevel=clamp(iceLevel+amount*scale,0,1)
     if(iceLevel>.45&&!warnedIce){
       warnedIce=true
-      notify?.('CRYO BUILDUP   /   Hold [1] Unibeam to thaw!',1.5)
+      notify?.('CRYO BUILDUP   /   Hold [F] Unibeam to thaw!',1.5)
     }
   }
 
@@ -146,14 +146,14 @@ export function createAtmosphereAndUnibeam(scene,{
       if(iceLevel>.38&&!warnedIce){
         warnedIce=true
         voice?.('Warning: icing buildup detected at high altitude. Reduce altitude or engage thermal overdrive.')
-        notify?.('HIGH-ALTITUDE ICING   /   Descend below 230 m or hold [1] Unibeam to de-ice!',1.9)
+        notify?.('HIGH-ALTITUDE ICING   /   Descend below 230 m or hold [F] Unibeam to de-ice!',1.9)
       }
       if(iceLevel>=.99&&!iceStalled){
         iceStalled=true
         cutFlight?.()
         sound?.impact?.(false)
         voice?.('Thrusters iced over! Main power offline—drop altitude to thaw!',true)
-        notify?.('ICING STALL   /   Thrusters frozen! Drop altitude or fire [1] Unibeam to thaw',2.2)
+        notify?.('ICING STALL   /   Thrusters frozen! Drop altitude or fire [F] Unibeam to thaw',2.2)
       }
     }else{
       const thawRate=overdriveActive?1.1:(pos.y<225?.48:.24)

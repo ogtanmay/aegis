@@ -417,10 +417,10 @@ function interfaceLayer(){
  const container=document.createElement('div')
  container.id='incidentDisplay'
  container.innerHTML=`<style>
- #incidentDisplay{position:absolute;inset:0;pointer-events:none;color:#f2f6fa;font:600 12px Type,Arial,sans-serif;text-transform:uppercase;overflow:hidden}
+ #incidentDisplay{position:absolute;inset:0;pointer-events:none;color:#f2f6fa;font:600 12px Type,'JetBrains Mono',monospace;text-transform:uppercase;overflow:hidden}
  #incidentDisplay .callout{position:absolute;right:3.5vw;top:4.5vh;text-align:right;padding:8px 13px 10px 24px;border-right:3px solid var(--hot,#ff653d);background:linear-gradient(90deg,transparent,#07101ce8);text-shadow:0 1px 5px #000;min-width:185px}
  #incidentDisplay .callout span{display:block;color:var(--gold,#ffbd52);letter-spacing:.14em;font-size:10px}
- #incidentDisplay .callout b{display:block;font:800 clamp(18px,2.4vh,24px)/1.07 Display,Impact,sans-serif;letter-spacing:.035em;margin:4px 0}
+ #incidentDisplay .callout b{display:block;font:800 clamp(18px,2.4vh,24px)/1.07 Display,'JetBrains Mono',monospace;letter-spacing:.035em;margin:4px 0}
  #incidentDisplay .callout div{font-size:11px;letter-spacing:.065em;color:#eaf4ff}
  #incidentDisplay .callout.secure{border-color:var(--cyan,#89e8ff)}
  #incidentDisplay .callout.secure span{color:var(--cyan,#89e8ff)}

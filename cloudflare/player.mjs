@@ -7,6 +7,6 @@ export function trailerPage() {
   const page = read('trailer.html')
     .replace('/*STYLE*/', () => embedFonts(read('trailer.css')))
     .replace('//!PLAYER', () => read('trailer.js'))
-  const notices = ['oxanium', 'barlow-condensed'].map(fontLicense).join('\n')
+  const notices = ['jetbrains-mono'].map(fontLicense).join('\n')
   return page + '<!--\n' + notices + '\n-->\n'
 }

@@ -2,7 +2,7 @@
 @font-face{font-family:Type;src:url('UI_FONT') format('woff2');font-weight:600}
 :root{color-scheme:dark;--cyan:#89e8ff;--gold:#ffbd52;--hot:#ff653d;--orange:var(--gold);--pad:4.15vw;--nav:min(21vw,38vh,394px);--edge:clamp(34px,4.7vh,54px);--ease:cubic-bezier(.16,.76,.21,1)}
 *{box-sizing:border-box}
-body{margin:0;background:#04080e;color:#f5fbff;user-select:none;overflow:hidden;font:600 16px Type,Arial,sans-serif}
+body{margin:0;background:#04080e;color:#f5fbff;user-select:none;overflow:hidden;font:600 16px Type,'JetBrains Mono',monospace}
 [hidden]{display:none!important}
 svg{width:24px;height:24px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none;flex-shrink:0}
 button{color:inherit;background:none;border:0;cursor:pointer;font:inherit;display:flex;align-items:center;justify-content:center;transition:background .22s,color .22s,transform .28s var(--ease),box-shadow .25s,border-color .2s;outline-offset:3px}
@@ -86,10 +86,10 @@ header button,.foot button{pointer-events:auto}
 
 .foot button{gap:12px;padding:7px 0;color:#d4dde9;letter-spacing:.13em}
 .foot button:hover{color:white;text-shadow:0 0 12px #fff5}.foot button:hover kbd{border-color:white}
-kbd{font:600 12px/1 Type,Arial,sans-serif;padding:5px 8px 4px;background:#a5cfff12;border:1px solid #ffffff47;border-radius:4px;color:#ebf9ff;letter-spacing:.04em}
+kbd{font:600 12px/1 Type,'JetBrains Mono',monospace;padding:5px 8px 4px;background:#a5cfff12;border:1px solid #ffffff47;border-radius:4px;color:#ebf9ff;letter-spacing:.04em}
 #gallery kbd{padding:4px 5px 3px;font-size:11px}
 .intro{position:absolute;left:var(--pad);top:49%;transform:translateY(-50%);z-index:1}
-h1,h2,.actions button,.picker strong{font-family:Display,Impact,'Arial Narrow',sans-serif;font-weight:800;text-transform:uppercase}
+h1,h2,.actions button,.picker strong{font-family:Display,'JetBrains Mono',monospace;font-weight:800;text-transform:uppercase}
 h1{width:var(--nav);margin:0 0 6vh;line-height:0;filter:drop-shadow(0 3px #36434e) drop-shadow(0 12px 20px #0007)}
 .wordmark{width:100%;height:auto;stroke:none}
 .actions{width:var(--nav);display:grid;gap:clamp(7px,1.14vh,14px)}
@@ -138,10 +138,10 @@ body.overview .picker{left:50%}
 #hud small,.equip,#race,#status{font-size:11px;letter-spacing:.12em}
 #hud{text-shadow:0 2px 5px #03111e,0 1px 18px #00172b}
 #hud svg{filter:drop-shadow(0 2px 5px #03111fa3)}
-.suitinfo{position:absolute;top:4.5%;left:3.5%;gap:12px;font:800 21px Display;letter-spacing:1.5px}
+.suitinfo{display:none!important;position:absolute;top:4.5%;left:3.5%;gap:12px;font:800 21px Display;letter-spacing:1.5px}
 .suitinfo svg{width:34px;height:34px;color:var(--cyan)}
-.suitinfo small{font:600 11px Type,Arial,sans-serif;border-left:1px solid #ffffff75;padding:3px 0 3px 14px}
-#race{position:absolute;top:4%;right:3.5%;font:600 17px Type,Arial,sans-serif;letter-spacing:.1em;font-variant-numeric:tabular-nums}
+.suitinfo small{font:600 11px Type,'JetBrains Mono',monospace;border-left:1px solid #ffffff75;padding:3px 0 3px 14px}
+#race{position:absolute;top:4%;right:3.5%;font:600 17px Type,'JetBrains Mono',monospace;letter-spacing:.1em;font-variant-numeric:tabular-nums}
 #marker{position:absolute;color:#fff;font-size:15px;transform:translate(-50%,-50%);white-space:nowrap}
 #marker:before{content:'◆';margin-right:6px;color:var(--gold)}
 #marker:empty{display:none}
@@ -263,12 +263,12 @@ body[data-mode=boot] #stats{display:none}
 #statsClose:hover{background:#3c5269;color:white}
 .logDistances,.logDetails,.logPatrol dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--gutter)}
 .logDistances{margin-top:calc(var(--space)*1.12);color:var(--text);font-size:clamp(14px,2.1vh,19px)}
-#statistics h3{margin:0;font:600 clamp(12px,1.62vh,15px)/1.2 Type,Arial,sans-serif;letter-spacing:.11em;text-transform:uppercase}
+#statistics h3{margin:0;font:600 clamp(12px,1.62vh,15px)/1.2 Type,'JetBrains Mono',monospace;letter-spacing:.11em;text-transform:uppercase}
 .logDistances h3{gap:10px}
 .logDistances svg{width:1.45em;height:1.45em}
 .logDistances>div:first-child h3{color:var(--cyan)}
 .logDistances>div+div h3{color:var(--gold)}
-.logDistances strong{display:inline-block;font:800 clamp(38px,6.9vh,70px)/1.06 Display,Impact,sans-serif;color:white;margin:.6vh 3px 0 0}
+.logDistances strong{display:inline-block;font:800 clamp(38px,6.9vh,70px)/1.06 Display,'JetBrains Mono',monospace;color:white;margin:.6vh 3px 0 0}
 #distanceSplit{margin-top:1.6vh;height:4px;background:linear-gradient(to right,var(--cyan) 0 var(--air),var(--gold) var(--air) 100%)}
 #distanceSplit.empty{background:#52697d}
 .logDetails{row-gap:2.4vh;margin:var(--space) 0 0}
@@ -277,9 +277,9 @@ body[data-mode=boot] #stats{display:none}
 .logDetails dl>div{justify-content:space-between;gap:6px;border-top:var(--rule);padding:clamp(5px,.96vh,11px) 0}
 .logDetails dt{font-size:clamp(13px,1.8vh,16px);color:var(--text)}
 .logDetails dd{margin:0;font-size:13px;color:var(--text);white-space:nowrap}
-.logDetails b{color:#f5fbff;font:800 clamp(20px,2.8vh,30px)/1 Display,Impact,sans-serif;letter-spacing:.02em}
+.logDetails b{color:#f5fbff;font:800 clamp(20px,2.8vh,30px)/1 Display,'JetBrains Mono',monospace;letter-spacing:.02em}
 .logPatrol{grid-column:1/-1}
-.logNote{justify-content:space-between;gap:10px;border-top:var(--rule);margin-top:1.8vh;padding-top:1.7vh;font:13px/1.35 "Segoe UI",sans-serif;color:var(--text)}
+.logNote{justify-content:space-between;gap:10px;border-top:var(--rule);margin-top:1.8vh;padding-top:1.7vh;font:600 13px/1.35 Type,'JetBrains Mono',monospace;color:var(--text)}
 #statsStorage{color:#d8e6f4;white-space:nowrap}
 @media(max-width:900px){
  #stats{width:var(--edge);padding:0}#stats span{display:none}
@@ -320,12 +320,12 @@ body:not(.overview) #equipArmor,body:not([data-mode=home]) #equipArmor{display:n
 body.overview #menu #equipArmor{
   color:#160f09;background:linear-gradient(112deg,#ffdb8d,#ffb43e 68%,#ff962d);
   border:1px solid #ffdb85;border-radius:11px;gap:14px;
-  padding:0 clamp(12px,1.18vw,22px);font:800 clamp(16px,2.1vh,28px)/1 Display,Impact,sans-serif;
+  padding:0 clamp(12px,1.18vw,22px);font:800 clamp(16px,2.1vh,28px)/1 Display,'JetBrains Mono',monospace;
   letter-spacing:.06em;box-shadow:inset 0 1px 0 #fff5,0 5px 22px #ff993221
 }
 body.overview #menu #equipArmor kbd{
   padding:4px 6px 3px;border:1px solid #46260380;background:#60260817;
-  font:600 10px/1.1 Type,Arial,sans-serif;color:#301905;letter-spacing:.075em
+  font:600 10px/1.1 Type,'JetBrains Mono',monospace;color:#301905;letter-spacing:.075em
 }
 body.overview #menu #equipArmor:is(:hover,:focus-visible){background:#ffde94;box-shadow:0 6px 28px #ffb13c55;transform:translateY(-2px)}
 body.overview #menu .picker{bottom:2.6%}
@@ -361,19 +361,19 @@ body.overview #menu #inspect:active{cursor:grabbing}
 /* Next-Gen Overhaul HUD: Power Diversion, Biome Tag, Ultron Glitch & Suit Forge */
 #biomeTag{
   margin-left:10px;padding:2px 7px;border:1px solid #5cecff44;background:#091522cc;
-  color:#8be8ff;font:600 10px/1.2 Type,Arial,sans-serif;font-style:normal;letter-spacing:.12em;text-transform:uppercase
+  color:#8be8ff;font:600 10px/1.2 Type,'JetBrains Mono',monospace;font-style:normal;letter-spacing:.12em;text-transform:uppercase
 }
 #powerBar{
   position:fixed;top:16px;right:18px;z-index:8;display:flex;align-items:center;gap:6px;
   padding:6px 10px;border:1px solid color-mix(in srgb,var(--power-col,#5cecff) 45%,transparent);
-  background:#09111be6;border-radius:8px;color:#e6f4ff;font:600 11px/1 Type,Arial,sans-serif;pointer-events:auto
+  background:#09111be6;border-radius:8px;color:#e6f4ff;font:600 11px/1 Type,'JetBrains Mono',monospace;pointer-events:auto
 }
 #powerBar .power-key{color:#8fa6bc;letter-spacing:.08em;font-size:10px}
 #powerBar kbd{padding:2px 5px;border:1px solid #5cecff55;border-radius:4px;background:#0e2030;color:#a8f1ff;margin-right:3px}
 #powerBar strong{color:var(--power-col,#5cecff);letter-spacing:.1em;min-width:74px;text-align:center}
 #powerBar button{
   padding:4px 6px;border:1px solid #30475c;border-radius:5px;background:#101c28;color:#9eb5ca;
-  font:700 10px/1 Type,Arial,sans-serif;letter-spacing:.08em;cursor:pointer
+  font:700 10px/1 Type,'JetBrains Mono',monospace;letter-spacing:.08em;cursor:pointer
 }
 #powerBar button[aria-pressed=true]{
   background:var(--power-col,#5cecff);color:#061018;border-color:var(--power-col,#5cecff)
@@ -386,7 +386,7 @@ body.overview #menu #inspect:active{cursor:grabbing}
 #ultronGlitch[hidden]{display:none}
 #ultronGlitch span{
   padding:8px 18px;background:#1b0508e8;border:1px solid #ff3040;color:#ff5564;
-  font:800 16px/1.1 Display,Impact,sans-serif;letter-spacing:.18em
+  font:800 16px/1.1 Display,'JetBrains Mono',monospace;letter-spacing:.18em
 }
 @keyframes ultronPulse{0%{opacity:.95}50%{opacity:.55}100%{opacity:.92}}
 
@@ -399,7 +399,7 @@ body.overview #menu #inspect:active{cursor:grabbing}
 #suitForge[hidden]{display:none}
 .forge-shell{padding:20px 22px 24px}
 .forge-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid #22384c;padding-bottom:12px;margin-bottom:14px}
-.forge-top h2{margin:0;font:800 24px/1.1 Display,Impact,sans-serif;letter-spacing:.08em;color:#7beeff}
+.forge-top h2{margin:0;font:800 24px/1.1 Display,'JetBrains Mono',monospace;letter-spacing:.08em;color:#7beeff}
 .forge-top p{margin:4px 0 0;font-size:12px;color:#93aec6;letter-spacing:.06em;text-transform:uppercase}
 #forgeClose{
   width:34px;height:34px;border-radius:8px;border:1px solid #2e485e;background:#111f2e;color:#d6ecff;
@@ -419,7 +419,7 @@ body.overview #menu #inspect:active{cursor:grabbing}
 @media(max-width:760px){.forge-layout{grid-template-columns:1fr}}
 .forge-list{display:grid;gap:12px}
 .forge-slot h4,.forge-circuit-head h4{
-  margin:0 0 6px;font:700 12px/1 Type,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#7beeff
+  margin:0 0 6px;font:700 12px/1 Type,'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#7beeff
 }
 .forge-options{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .forge-options button{
@@ -439,7 +439,7 @@ body.overview #menu #inspect:active{cursor:grabbing}
   padding:8px 6px;border:1px solid #274056;border-radius:8px;background:#0f1d2b;color:#c5dcf0;
   text-align:center;cursor:pointer
 }
-.circuit-node span{display:block;font:800 10px/1 Type,Arial,sans-serif;color:#6ecae0;letter-spacing:.1em}
+.circuit-node span{display:block;font:800 10px/1 Type,'JetBrains Mono',monospace;color:#6ecae0;letter-spacing:.1em}
 .circuit-node b{display:block;font-size:11px;margin:3px 0 2px;color:#f0f8ff}
 .circuit-node small{display:block;font-size:10px;color:#8ba7c0}
 .circuit-node[aria-pressed=true]{
@@ -449,5 +449,35 @@ body.overview #menu #inspect:active{cursor:grabbing}
 .forge-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}
 .forge-metrics div{padding:7px 9px;border-radius:7px;background:#0a131e;border:1px solid #1d3042}
 .forge-metrics dt{font-size:10px;color:#89a4bd;text-transform:uppercase;letter-spacing:.08em}
-.forge-metrics dd{margin:2px 0 0;font:700 14px/1.1 Type,Arial,sans-serif;color:#7beeff}
+.forge-metrics dd{margin:2px 0 0;font:700 14px/1.1 Type,'JetBrains Mono',monospace;color:#7beeff}
+
+/* Combat feedback: hit-confirm reticle, directional damage arc & combo HUD */
+#reticle.hit-confirm::before,#reticle.hit-confirm::after{
+  content:"";position:absolute;left:50%;top:50%;width:14px;height:2px;background:#ff744d;border-radius:2px;
+  box-shadow:0 0 8px #ff5f36;pointer-events:none
+}
+#reticle.hit-confirm::before{transform:translate(-50%,-50%) rotate(45deg)}
+#reticle.hit-confirm::after{transform:translate(-50%,-50%) rotate(-45deg)}
+#dmgArc{
+  position:fixed;left:50%;top:50%;width:210px;height:210px;border-radius:50%;pointer-events:none;z-index:3;
+  opacity:0;transform:translate(-50%,-50%);
+  border:3px solid transparent;border-top-color:#ff4b3a;
+  filter:drop-shadow(0 0 10px #ff3b2f);transition:opacity .08s linear
+}
+#comboHud{
+  position:fixed;top:64px;right:18px;z-index:7;pointer-events:none;
+  display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+  padding:7px 12px;border-radius:8px;background:#09111be0;border:1px solid #ffbd5270;
+  border-right:3px solid #ffbd52;box-shadow:0 8px 22px #0008;
+  font-family:Type,'JetBrains Mono',monospace;font-variant-numeric:tabular-nums
+}
+#comboHud strong{font-size:13px;font-weight:800;color:#ffcb6b;letter-spacing:.06em}
+#comboHud small{font-size:10px;color:#d6e9f8;letter-spacing:.08em}
+@media(max-width:760px){
+  #powerBar{top:8px;right:8px;padding:4px 7px;gap:4px;font-size:9px}
+  #powerBar strong{min-width:52px}
+  #comboHud{top:46px;right:8px;padding:5px 8px}
+  #comboHud strong{font-size:11px}
+}
+
 

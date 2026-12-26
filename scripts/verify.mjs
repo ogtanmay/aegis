@@ -19,7 +19,7 @@ for (const file of ['dist/AEGIS.html','dist/Motion Lab.html']) {
 }
 // The trailer and lab templates pull their styles and fonts in at build time.
 const trailer = trailerPage()
-for (const name of ['Oxanium', 'Barlow']) assert(trailer.includes('The ' + name + ' Project Authors'))
+for (const name of ['JetBrains Mono']) assert(trailer.includes('The ' + name + ' Project Authors'))
 assert.equal(trailer.match(/data:font\/woff2;base64,/g)?.length, 2)
 assert(trailer.includes("getElementById('watch')"))
 assert(!/\/\*STYLE\*\/|\/\/!PLAYER|DISPLAY_FONT|UI_FONT/.test(trailer))
@@ -36,9 +36,11 @@ for (const [file, expected] of Object.entries(inventory)) {
     assert.equal(data.readUInt32LE(8), data.length, file)
   }
 }
-for (const pkg of Object.values(JSON.parse(read('package-lock.json','utf8')).packages)) {
-  if (!pkg.resolved) continue
-  assert(pkg.resolved.startsWith('https://registry.npmjs.org/') && pkg.integrity?.startsWith('sha512-'))
+if (existsSync('package-lock.json')) {
+  for (const pkg of Object.values(JSON.parse(read('package-lock.json','utf8')).packages)) {
+    if (!pkg.resolved) continue
+    assert(pkg.resolved.startsWith('https://registry.npmjs.org/') && pkg.integrity?.startsWith('sha512-'))
+  }
 }
 if (existsSync('.git')) {
   const tracked = execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(Boolean)

@@ -18,6 +18,54 @@ export const RIVALS_BLOCKED_KEYS=new Set([
   'KeyX','KeyI'
 ])
 
+const _barrageDir=new V(),_barrageRight=new V(),_barrageUp=new V(),_barrageTo=new V()
+export function resolveCrosshairBarrageTarget({
+  origin,camPos,camDir,lateral,foes=[],trace,slot=0
+}){
+  const aimOrig=camPos??origin
+  _barrageDir.copy(camDir??new V(0,0,-1))
+  if(_barrageDir.lengthSq()<1e-6)_barrageDir.set(0,0,-1)
+  else _barrageDir.normalize()
+
+  const locked=[]
+  for(let i=0;i<foes.length;i++){
+    const f=foes[i]
+    const raw=f?.pos
+    if(!raw)continue
+    const tx=Array.isArray(raw)?raw[0]:raw.x
+    const ty=(Array.isArray(raw)?raw[1]:raw.y)+1.05
+    const tz=Array.isArray(raw)?raw[2]:raw.z
+    _barrageTo.set(tx-aimOrig.x,ty-aimOrig.y,tz-aimOrig.z)
+    const dist=_barrageTo.length()
+    if(dist<4||dist>240)continue
+    const dot=_barrageTo.divideScalar(dist).dot(_barrageDir)
+    if(dot>0.84)locked.push({dot,pt:new V(tx,ty,tz)})
+  }
+  if(locked.length){
+    locked.sort((a,b)=>b.dot-a.dot)
+    return locked[Math.abs(slot)%locked.length].pt
+  }
+
+  const hit=trace?.(aimOrig,_barrageDir,360,0,true)
+  const centerPt=hit?.point
+    ?hit.point.clone()
+    :aimOrig.clone().addScaledVector(_barrageDir,240)
+
+  if(lateral){
+    _barrageRight.copy(lateral).addScaledVector(_barrageDir,-lateral.dot(_barrageDir))
+  }else{
+    _barrageRight.set(1,0,0).crossVectors(new V(0,1,0),_barrageDir)
+  }
+  if(_barrageRight.lengthSq()<1e-6)_barrageRight.set(1,0,0)
+  else _barrageRight.normalize()
+  _barrageUp.crossVectors(_barrageRight,_barrageDir).normalize()
+
+  const idx=Math.abs(slot)%10
+  const latOff=((idx%5)-2)*0.42
+  const vertOff=((Math.floor(idx/5)*2-1))*0.28
+  return centerPt.addScaledVector(_barrageRight,latOff).addScaledVector(_barrageUp,vertOff)
+}
+
 function makeChronoviumBoltMaterial(hex,coreMix=.55){
   return new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.DoubleSide,
@@ -56,11 +104,11 @@ export function createRivalsSystem({
   damageArea,getHostiles,onShake
 }){
   let ammo=100,reloadIdle=0,reloading=0
-  let shotStep=0,shotCD=0
+  let shotStep=0,shotCD=0,pulsePose=0
   let overdriveTime=0,overdriveCD=0,overdrivePose=0,bonusHp=0
   let missileTime=0,missileCD=0,missileShot=0,missileLeft=0,missilePose=0
   let ultCharge=100,ultWindup=0
-  let unibeamTick=0,unibeamActive=false,clock=0
+  let unibeamTick=0,unibeamActive=false,unibeamPulse=0,clock=0
 
   // Procedural fx32 GLSL Conduit & CoreFlux induction for Unibeam and Ultimate charge
   const radiance=beamFactory(scene)
@@ -85,6 +133,17 @@ export function createRivalsSystem({
   chargeOrb.name='Rivals Maximum Pulse Charge'
   chargeOrb.visible=false
   scene.add(chargeOrb)
+
+  const warmRoot=new T.Group()
+  warmRoot.name='Rivals Shader Warmup'
+  warmRoot.visible=false
+  warmRoot.add(
+    new T.Mesh(pulseGeo,pulseMatBase),
+    new T.Mesh(pulseGeo,pulseMatOverdrive),
+    new T.Mesh(ultCoreGeo,ultCoreMat),
+    new T.Mesh(ultShellGeo,ultShellMat)
+  )
+  scene.add(warmRoot)
 
   const chestPos=new V(),palmA=new V(),palmB=new V(),aimPoint=new V(),dir=new V(),stepVec=new V(),wakeHalf=new V()
 
@@ -115,10 +174,10 @@ export function createRivalsSystem({
 
   function reset(){
     ammo=100;reloadIdle=0;reloading=0
-    shotStep=0;shotCD=0
+    shotStep=0;shotCD=0;pulsePose=0
     overdriveTime=0;overdriveCD=0;overdrivePose=0;bonusHp=0
     missileTime=0;missileCD=0;missileShot=0;missileLeft=0;missilePose=0
-    ultCharge=100;ultWindup=0;unibeamTick=0;unibeamActive=false
+    ultCharge=100;ultWindup=0;unibeamTick=0;unibeamActive=false;unibeamPulse=0
     clearProjectiles()
   }
 
@@ -160,9 +219,23 @@ export function createRivalsSystem({
     return true
   }
 
-  function triggerMicroMissiles(hyperActive){
-    if(!hyperActive&&overdriveTime<=0){
-      notify?.('Micro-Missile Barrage   /   Requires Hyper-Velocity [Shift] or Armor Overdrive [E]',1.2)
+  function triggerUnibeam(duration=1.65){
+    if(ultWindup>0)return false
+    const od=overdriveTime>0
+    if(!od&&(reloading>0||ammo<=0)){
+      if(reloading<=0)manualReload()
+      else notify?.('Nano Core   /   Reloading...',.7)
+      return false
+    }
+    unibeamPulse=Math.max(unibeamPulse,duration)
+    unibeamTick=0
+    sound?.prime?.(0)
+    return true
+  }
+
+  function triggerMicroMissiles(hyperActive,inAir=false){
+    if(!hyperActive&&!inAir&&overdriveTime<=0){
+      notify?.('Micro-Missile Barrage   /   Requires Flight or Armor Overdrive',1.2)
       return false
     }
     if(missileCD>0){
@@ -186,6 +259,7 @@ export function createRivalsSystem({
     }
     ultCharge=0
     ultWindup=.56
+    unibeamPulse=0
     sound?.prime?.(0)
     onShake?.(.22,.5)
     voice?.('Maximum Pulse!',true)
@@ -214,13 +288,14 @@ export function createRivalsSystem({
 
   function manualReload(){
     if(overdriveTime>0||ammo>=100||reloading>0)return false
+    unibeamPulse=0
     reloading=1.1
     sound?.click?.()
     notify?.('Nano Core   /   Reloading...',.9)
     return true
   }
 
-  function fireRepulsor(pos,eyePos,heading){
+  function fireRepulsor(pos,eyePos,heading,fireRateMult=1,camPos=null,camDir=null){
     if(shotCD>0||ultWindup>0)return false
     const od=overdriveTime>0
     if(!od){
@@ -229,12 +304,16 @@ export function createRivalsSystem({
     }
     const twin=shotStep===2
     shotStep=(shotStep+1)%3
-    shotCD=twin?.52:.34
+    const rate=Math.max(.5,Math.min(2,fireRateMult||1))
+    shotCD=(twin?.52:.34)/rate
+    pulsePose=twin?1:.72
     reloadIdle=0
     if(!od)ammo=Math.max(0,ammo-(twin?8:4))
 
-    const hit=trace(eyePos,heading,240,0,true)
-    aimPoint.copy(hit?hit.point:eyePos.clone().addScaledVector(heading,240))
+    const aimOrig=camPos||eyePos
+    const aimDir=camDir||heading
+    const hit=trace(aimOrig,aimDir,320,0,true)
+    aimPoint.copy(hit?hit.point:aimOrig.clone().addScaledVector(aimDir,320))
 
     if(hero?.palms?.length>=2){
       hero.palms[0].getWorldPosition(palmA)
@@ -260,7 +339,7 @@ export function createRivalsSystem({
     return true
   }
 
-  function launchInvinciblePulse(pos,eyePos,heading){
+  function launchInvinciblePulse(pos,eyePos,heading,camPos=null,camDir=null){
     const g=new T.Group()
     const core=new T.Mesh(ultCoreGeo,ultCoreMat)
     const shell=new T.Mesh(ultShellGeo,ultShellMat)
@@ -268,11 +347,13 @@ export function createRivalsSystem({
     const ringB=new T.Mesh(ultRingGeo,ultCoreMat)
     ringB.rotation.x=Math.PI/2
     g.add(core,shell,ringA,ringB)
-    const start=getChestOrigin(pos,heading).clone().addScaledVector(heading,.75)
+    const aimOrig=camPos||eyePos
+    const aimDir=camDir||heading
+    const start=getChestOrigin(pos,aimDir).clone().addScaledVector(aimDir,.75)
     g.position.copy(start)
     scene.add(g)
-    const hit=trace(eyePos,heading,420,0,true)
-    aimPoint.copy(hit?hit.point:eyePos.clone().addScaledVector(heading,420))
+    const hit=trace(aimOrig,aimDir,420,0,true)
+    aimPoint.copy(hit?hit.point:aimOrig.clone().addScaledVector(aimDir,420))
     dir.subVectors(aimPoint,start).normalize()
     ultWarheads.push({
       mesh:g,ringA,ringB,
@@ -290,13 +371,15 @@ export function createRivalsSystem({
   }
 
   function update({
-    dt,active,pos,vel,eyePos,heading,lateral,
-    lmb,rmb,unibeamKey,hyperActive,setPower
+    dt,active,pos,vel,eyePos,camPos,camDir,heading,lateral,
+    lmb,rmb,unibeamKey,hyperActive,fireRateMult=1,setPower
   }){
     if(!active){
       if(unibeamMesh.visible||chestFlux.mesh.visible||chargeOrb.visible||pulses.length||ultWarheads.length)clearProjectiles()
       return
     }
+    const aimOrig=camPos||eyePos
+    const aimDir=(camDir||heading).clone().normalize()
     clock+=dt
     pulseMatBase.uniforms.clock.value=clock
     pulseMatOverdrive.uniforms.clock.value=clock
@@ -306,6 +389,8 @@ export function createRivalsSystem({
     overdriveCD=Math.max(0,overdriveCD-dt)
     missileCD=Math.max(0,missileCD-dt)
     shotCD=Math.max(0,shotCD-dt)
+    pulsePose=Math.max(0,pulsePose-dt*4.5)
+    unibeamPulse=Math.max(0,unibeamPulse-dt)
     if(overdriveTime>0){
       overdriveTime=Math.max(0,overdriveTime-dt)
       setPower?.(1)
@@ -321,7 +406,7 @@ export function createRivalsSystem({
       if(reloading>0){
         reloading=Math.max(0,reloading-dt)
         if(reloading===0){ammo=100;notify?.('Nano Core   /   100 / 100',.7)}
-      }else if(!lmb&&!rmb&&!unibeamKey&&ammo<100){
+      }else if(!lmb&&!rmb&&!unibeamKey&&unibeamPulse<=0&&ammo<100){
         reloadIdle+=dt
         if(reloadIdle>1.05)ammo=Math.min(100,ammo+48*dt)
       }
@@ -331,64 +416,59 @@ export function createRivalsSystem({
     if(ultWindup>0){
       ultWindup=Math.max(0,ultWindup-dt)
       vel.multiplyScalar(Math.exp(-dt*7))
-      const cOrigin=getChestOrigin(pos,heading)
+      const cOrigin=getChestOrigin(pos,aimDir)
       const progress=1-ultWindup/.56
       chargeOrb.visible=true
-      chargeOrb.position.copy(cOrigin).addScaledVector(heading,.62)
+      chargeOrb.position.copy(cOrigin).addScaledVector(aimDir,.62)
       chargeOrb.scale.setScalar(.38+progress*.92)
-      chestFlux.show(cOrigin,heading,0x58ffe6,.75+progress*.55,clock,-1,10,fx?.detail??1)
+      chestFlux.show(cOrigin,aimDir,0x58ffe6,.75+progress*.55,clock,-1,10,fx?.detail??1)
       if(ultWindup===0){
         chargeOrb.visible=false
         chestFlux.mesh.visible=false
-        launchInvinciblePulse(pos,eyePos,heading)
+        launchInvinciblePulse(pos,eyePos,heading,aimOrig,aimDir)
       }
     }else{
       chargeOrb.visible=false
     }
 
-    // Micro-Missile Barrage volley — passes exact (origin, targetPt, numericDamageScale) to guidedMissiles!
+    // Micro-Missile Barrage volley — locks onto crosshair foes or converges cleanly on exact screen reticle!
     if(missileLeft>0){
       missileShot-=dt
       if(missileShot<=0){
         missileShot=.056
         missileLeft--
         const side=missileLeft%2===0?1:-1
-        const origin=getChestOrigin(pos,heading).clone()
+        const origin=getChestOrigin(pos,aimDir).clone()
           .addScaledVector(lateral,side*.32)
           .add(new V(0,.22,0))
         const foes=getHostiles?.()||[]
-        let targetPt=null
-        if(foes.length){
-          const pick=foes[missileLeft%foes.length]
-          targetPt=new V(pick.pos[0],pick.pos[1]+1.05,pick.pos[2])
-        }else{
-          const spreadYaw=(missileLeft-4.5)*.085
-          const bombDir=heading.clone().addScaledVector(lateral,spreadYaw).add(new V(0,-.26,0)).normalize()
-          const h=trace(origin,bombDir,140,0,true)
-          targetPt=h?h.point.clone():origin.clone().addScaledVector(bombDir,88)
-        }
-        // guidedMissiles.launch(origin, target, damageScale) — numeric damage scale!
+        const targetPt=resolveCrosshairBarrageTarget({
+          origin,camPos:aimOrig,camDir:aimDir,lateral,foes,trace,slot:missileLeft
+        })
         missiles?.launch?.(origin,targetPt,od?.74:.54)
         fx?.flash?.(origin,od?0x66ffea:0xffb85c,.85,.06)
         sound?.combat?.('salvo',side)
       }
     }
 
-    // Unibeam (RMB or Digit1) — 28.5m continuous high-DPS fx32 Conduit chest beam
-    const wantUnibeam=(rmb||unibeamKey)&&ultWindup<=0&&(od||reloading<=0&&ammo>0)
+    // Unibeam (RMB, Digit1, or Skill Wheel triggerUnibeam) — 28.5m continuous high-DPS fx32 Conduit chest beam
+    const wantUnibeam=(rmb||unibeamKey||unibeamPulse>0)&&ultWindup<=0&&(od||reloading<=0&&ammo>0)
     unibeamActive=wantUnibeam
     if(wantUnibeam){
       reloadIdle=0
       if(!od){
         ammo=Math.max(0,ammo-10*dt)
-        if(ammo<=0)manualReload()
+        if(ammo<=0){unibeamPulse=0;manualReload()}
       }
       vel.x*=Math.exp(-dt*1.8);vel.z*=Math.exp(-dt*1.8)
-      const origin=getChestOrigin(pos,heading)
+      const origin=getChestOrigin(pos,aimDir)
+      const aimHit=trace(aimOrig,aimDir,120,0,true)
+      const crossPt=aimHit?.point?aimHit.point:aimOrig.clone().addScaledVector(aimDir,120)
+      const beamDir=crossPt.clone().sub(origin).normalize()
       const maxRange=28.5
-      const hit=trace(origin,heading,maxRange,.14,true)
+      const hit=trace(origin,beamDir,maxRange,.14,true)
       const len=hit&&Number.isFinite(hit.distance)?Math.max(.6,hit.distance):hit?.point?Math.max(.6,origin.distanceTo(hit.point)):maxRange
-      const endPt=hit?.point?hit.point:origin.clone().addScaledVector(heading,len)
+      const endPt=hit?.point?hit.point:origin.clone().addScaledVector(beamDir,len)
 
       const beamHex=od?0x58ffe4:0x3ee4ff
       const u=unibeamMesh.material.uniforms
@@ -397,16 +477,16 @@ export function createRivalsSystem({
       u.detail.value=fx?.detail??1
       const radius=(od?.44:.31)*(1+.06*Math.sin(clock*36))
       radiance.draw(unibeamMesh,origin,endPt,radius,clock,1,-1)
-      chestFlux.show(origin,heading,beamHex,od?1.1:.82,clock,.28,len,fx?.detail??1)
+      chestFlux.show(origin,beamDir,beamHex,od?1.1:.82,clock,.28,len,fx?.detail??1)
       fx?.pressure?.(origin,endPt,beamHex,od?.36:.25,od?.95:.74,0,clock*1.2,2,od?1.6:1.1)
 
       unibeamTick-=dt
       if(unibeamTick<=0){
         unibeamTick=.075
         const dps=od?192:140
-        const dealt=damageArea(endPt,od?3.1:2.2,dps*.075,heading,'beam',true)
-        const midPt=origin.clone().addScaledVector(heading,len*.55)
-        const dealtMid=damageArea(midPt,od?2.4:1.7,dps*.055,heading,'beam',false)
+        const dealt=damageArea(endPt,od?3.1:2.2,dps*.075,beamDir,'beam',true)
+        const midPt=origin.clone().addScaledVector(beamDir,len*.55)
+        const dealtMid=damageArea(midPt,od?2.4:1.7,dps*.055,beamDir,'beam',false)
         if(dealt+dealtMid>0)addUltCharge(1.6)
         if(hit){
           fx?.hit?.(endPt,hit.normal??new V(0,1,0),od?.48:.34,true)
@@ -416,7 +496,7 @@ export function createRivalsSystem({
     }else{
       unibeamMesh.visible=false
       if(ultWindup<=0)chestFlux.mesh.visible=false
-      if(lmb)fireRepulsor(pos,eyePos,heading)
+      if(lmb)fireRepulsor(pos,eyePos,heading,fireRateMult,aimOrig,aimDir)
     }
 
     // Advance Nano Pulse projectiles + curved plasma wakes
@@ -448,7 +528,7 @@ export function createRivalsSystem({
       }
     }
 
-    // Advance Invincible Pulse Cannon ("MAXIMUM PULSE!") Ultimate warhead
+    // Advance Invincible Pulse Cannon Ultimate warhead
     for(let i=ultWarheads.length-1;i>=0;i--){
       const w=ultWarheads[i]
       w.life-=dt
@@ -489,22 +569,19 @@ export function createRivalsSystem({
     if(vel&&heading){
       vel.addScaledVector(heading,od?16:10.5)
     }
-    const slashCenter=pos.clone().addScaledVector(heading,2.8)
+    const slashCenter=pos.clone().addScaledVector(heading,3.0)
     slashCenter.y+=1.2
-    const hits=damageArea(slashCenter,od?6.2:4.6,od?118:82,heading,'sweep',false)
-    if(od){
-      fx?.wave?.(slashCenter,7.5)
-      fx?.flash?.(slashCenter,0x64f8ff,2.6,.14)
-    }else{
-      fx?.flash?.(slashCenter,0x5cecff,1.8,.1)
-    }
-    ultCharge=clamp(ultCharge+(hits>0?6.0:2.5),0,100)
+    const hits=damageArea(slashCenter,od?7.0:5.4,od?126:90,heading,'sweep',false)
+    fx?.wave?.(slashCenter,od?8.2:5.2)
+    fx?.flash?.(slashCenter,od?0x70fff0:0x5cecff,od?2.8:2.1,.13)
+    sound?.combat?.('sweep','cross')
+    ultCharge=clamp(ultCharge+(hits>0?6.5:2.5),0,100)
     return hits
   }
 
   return {
     reset,update,onKill,absorbDamage,onChronoBlade,
-    triggerOverdrive,triggerMicroMissiles,triggerUltimate,manualReload,fireRepulsor,
+    triggerOverdrive,triggerUnibeam,triggerMicroMissiles,triggerUltimate,manualReload,fireRepulsor,
     allowsKey:code=>!RIVALS_BLOCKED_KEYS.has(code),
     get ammo(){return Math.ceil(ammo)},
     get infiniteAmmo(){return overdriveTime>0},
@@ -512,9 +589,11 @@ export function createRivalsSystem({
     get overdriveTime(){return overdriveTime},
     get overdriveCD(){return overdriveCD},
     get overdrivePose(){return overdrivePose},
+    get pulsePose(){return pulsePose},
     get missileCD(){return missileCD},
     get missilePose(){return missilePose},
     get ultCharge(){return ultCharge},
+    get ultWindup(){return ultWindup},
     get ultReady(){return ultCharge>=100},
     get bonusHp(){return bonusHp},
     get unibeamActive(){return unibeamActive},

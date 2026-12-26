@@ -218,10 +218,13 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
    clearSweep();fans.clear();vapor.clear()
    reports={chest:0,salvo:0,flame:0,sweep:0,sweepHits:0,sweepCuts:0}
  }
+ const _camDir=new V()
  function aim(o,heading,camera,dist,help){
-   const h=trace(camera.position,heading,dist,0,true)
-   const soft=help?assist(o,heading,Math.min(70,dist),.94):null
-   const goal=soft??h?.point??camera.position.clone().addScaledVector(heading,dist)
+   const camPos=camera?camera.position:o
+   const camDir=camera?camera.getWorldDirection(_camDir).normalize():heading
+   const h=trace(camPos,camDir,dist,0,true)
+   const soft=help?assist(camPos,camDir,Math.min(70,dist),.94):null
+   const goal=soft??h?.point??camPos.clone().addScaledVector(camDir,dist)
    return goal.clone().sub(o).normalize()
  }
  function update(dt,{action,phase,camera,heading,kit,time}){
@@ -272,8 +275,8 @@ export function specials({scene,hero,sound,fx,trace,hit,assist,patrol}){
        const d=aim(r.pos,heading,camera,250,true)
        const h=trace(r.pos,d,250,0,true)
        if(h)r.goal.copy(h.point);else r.goal.copy(r.pos).addScaledVector(d,250)
-       if(!h?.enemy)r.goal.addScaledVector(lateral,sign*(1+i*.36)).addScaledVector(up,(i%3-1)*1.6)
-       r.vel.copy(d).multiplyScalar(15).addScaledVector(up,8+(i%3)*3).addScaledVector(lateral,sign*10)
+       if(!h?.enemy)r.goal.addScaledVector(lateral,sign*(.32+i*.08)).addScaledVector(up,(i%3-1)*.32)
+       r.vel.copy(d).multiplyScalar(24).addScaledVector(up,2.8+(i%3)*1.1).addScaledVector(lateral,sign*3.5)
        r.o.scale.set(.075,.075,.27);fx.flash(r.pos,0xffe6aa,1,.11);sound.combat('salvo',sign)
      }
    }

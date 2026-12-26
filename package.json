@@ -14,10 +14,12 @@
     "test:browser": "node scripts/test.mjs --browser",
     "dev": "node scripts/serve.mjs",
     "start": "node scripts/serve.mjs",
+    "lint": "node scripts/lint.mjs",
     "check": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^6.0.0",
     "@fontsource/oxanium": "^5.3.1",
     "three": "0.186.1"
   },
