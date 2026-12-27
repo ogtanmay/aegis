@@ -37,7 +37,7 @@ function makeLegionPlumeMaterial(hex){
 }
 
 export function createHouseParty(scene,{
-  suits,finishes,statue,fx,sound,notify,voice,getHostiles,damageTarget
+  suits,finishes,statue,fx,sound,notify,voice,getHostiles,damageTarget,damagePlayer
 }){
   const root=new T.Group()
   root.name='House Party Legion'
@@ -47,8 +47,46 @@ export function createHouseParty(scene,{
   plumeGeo.translate(0,-.31,0)
   const units=[]
   let active=false
+  let hijacked=false
 
-  const rosterPool=[35,31,33,29,30,27,36,25,14]
+  const SQUAD_KEY='aegis.houseParty.squad.v1'
+  const rosterPool=[41,30,38,35,31,33,29,27,36]
+  let customSquad=null
+  try{
+    const saved=JSON.parse(localStorage.getItem(SQUAD_KEY)||'null')
+    if(Array.isArray(saved)&&saved.length===3)customSquad=saved.map(n=>Number(n)||0)
+  }catch{}
+
+  function setSquad(indices){
+    if(!Array.isArray(indices)||indices.length<1)return getSquad()
+    const clean=[0,1,2].map(i=>{
+      const v=Number(indices[i]??rosterPool[i])
+      return Number.isFinite(v)?((v%suits.length)+suits.length)%suits.length:rosterPool[i]%suits.length
+    })
+    customSquad=clean
+    try{localStorage.setItem(SQUAD_KEY,JSON.stringify(clean))}catch{}
+    return clean
+  }
+
+  function getSquad(){
+    return customSquad?[...customSquad]:rosterPool.slice(0,3).map(i=>i%suits.length)
+  }
+
+  function setHijacked(on){
+    const next=!!on
+    if(hijacked===next)return hijacked
+    hijacked=next
+    for(const u of units){
+      u.plumeMat.uniforms.ink.value.setHex(hijacked?0xff2434:(suits[u.suitIdx]?.color??0x66e6ff))
+    }
+    if(hijacked&&active){
+      notify?.('WARNING: ULTRON NETWORK HIJACK  /  IRON LEGION TURNED HOSTILE!',3.0)
+      voice?.('Alert! Ultron has breached the Iron Legion uplink! Destroy his relay drones!',true)
+    }else if(!hijacked&&active){
+      notify?.('IRON LEGION UPLINK RESTORED  /  Wingmen back under Stark command',2.2)
+    }
+    return hijacked
+  }
 
   function makeWingmanMesh(suitIdx){
     const g=new T.Group()
@@ -93,9 +131,14 @@ export function createHouseParty(scene,{
     clear()
     active=true
     const picks=[]
-    for(const id of rosterPool){
+    const source=customSquad?customSquad:rosterPool
+    for(const id of source){
       if(id<suits.length&&id!==currentSuit&&!picks.includes(id))picks.push(id)
       if(picks.length===3)break
+    }
+    for(const id of rosterPool){
+      if(picks.length===3)break
+      if(id<suits.length&&id!==currentSuit&&!picks.includes(id))picks.push(id)
     }
     while(picks.length<3){
       const next=(currentSuit+picks.length+1)%suits.length
@@ -209,7 +252,14 @@ export function createHouseParty(scene,{
       u.plumeMat.uniforms.thrust.value=thrustGain
       for(const j of u.jets)j.scale.set(1,thrustGain,1)
 
-      if(target&&u.shotCD<=0){
+      if(hijacked&&u.shotCD<=0){
+        u.shotCD=1.45+i*.25
+        chestFrom.copy(u.pos).setY(u.pos.y+1.25)
+        const hitPt=new V(playerPos.x,playerPos.y+1.1,playerPos.z)
+        fx?.shot?.(chestFrom,hitPt,true)
+        fx?.flash?.(chestFrom,0xff2434,1.2,.09)
+        damagePlayer?.(6.5,chestFrom)
+      }else if(target&&u.shotCD<=0){
         const range=Math.hypot(target.pos[0]-u.pos.x,target.pos[1]-u.pos.y,target.pos[2]-u.pos.z)
         if(range<115){
           u.shotCD=.62+(i%2)*.18
@@ -225,13 +275,14 @@ export function createHouseParty(scene,{
   }
 
   function interceptIncoming(){
-    return active&&units.length>0&&Math.random()<.28
+    return active&&!hijacked&&units.length>0&&Math.random()<.28
   }
 
   return {
-    summon,dismiss,toggle,clear,update,interceptIncoming,
+    summon,dismiss,toggle,clear,update,interceptIncoming,setSquad,getSquad,setHijacked,
     get active(){return active},
+    get hijacked(){return hijacked},
     get count(){return units.length},
-    stats:()=>({active,count:units.length,suits:units.map(u=>u.title)})
+    stats:()=>({active,hijacked,count:units.length,squad:getSquad(),suits:units.map(u=>u.title)})
   }
 }

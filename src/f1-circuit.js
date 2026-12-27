@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {
-  F1_DECK_Y,F1_TOTAL_LAPS,F1_TRACK_WIDTH,
+  F1_DECK_Y,F1_TOTAL_LAPS,F1_TRACK_WIDTH,F1_LIVERIES,MANHATTAN_GP_WAYPOINTS,
   computeF1DeckBounds,createF1RaceState,createF1Spline,formatF1Time,isOnF1Ground,sampleF1Track
 } from './f1-logic.js'
 import {buildDetailedF1Car} from './f1-car-mesh.js'
-import {createF1CarState,projectPointToTrack,stepF1CarPhysics} from './f1-car-physics.js'
+import {createF1CarState,projectPointToTrack,stepF1CarPhysics,triggerPitStop} from './f1-car-physics.js'
 
 const V=T.Vector3,PI=Math.PI,clamp=T.MathUtils.clamp
 
@@ -1104,6 +1104,108 @@ export function makeF1Circuit(scene){
   root.add(ghostCar)
   let currentLapFrames=[],bestLapFrames=[],ghostRecordTimer=0,pitStopCooldown=0
 
+  // Slipstream aero streaks + wet-track rooster-tail mist attached to player F1 car
+  const slipStreaks=new T.Group()
+  const slipMat=new T.MeshBasicMaterial({color:0x8cf4ff,transparent:true,opacity:.48,blending:T.AdditiveBlending,depthWrite:false})
+  for(const sx of [-.85,-.42,.42,.85]){
+    const bar=new T.Mesh(new T.BoxGeometry(.035,.035,3.4),slipMat)
+    bar.position.set(sx,.62,-1.1)
+    slipStreaks.add(bar)
+  }
+  slipStreaks.visible=false
+  playerCarRig.group.add(slipStreaks)
+
+  const sprayGroup=new T.Group()
+  const sprayMat=new T.MeshBasicMaterial({color:0xdceeff,transparent:true,opacity:.34,depthWrite:false})
+  for(const sx of [-.82,0,.82]){
+    const plume=new T.Mesh(new T.ConeGeometry(.42,2.6,7,1,true),sprayMat)
+    plume.rotation.x=-PI*.42
+    plume.position.set(sx,.52,-3.4)
+    sprayGroup.add(plume)
+  }
+  sprayGroup.visible=false
+  playerCarRig.group.add(sprayGroup)
+
+  // Downtown Manhattan Street GP holographic gate circuit (Item 77)
+  const streetGpGroup=new T.Group()
+  streetGpGroup.name='Manhattan Street GP Gates'
+  streetGpGroup.visible=false
+  const streetGateMat=new T.MeshBasicMaterial({color:0xffb830,transparent:true,opacity:.72,side:T.DoubleSide})
+  const streetBarGeo=new T.BoxGeometry(14,.42,.42)
+  const streetPillarGeo=new T.BoxGeometry(.38,6.5,.38)
+  for(let i=0;i<MANHATTAN_GP_WAYPOINTS.length;i++){
+    const [wx,wz]=MANHATTAN_GP_WAYPOINTS[i]
+    const [nx,nz]=MANHATTAN_GP_WAYPOINTS[(i+1)%MANHATTAN_GP_WAYPOINTS.length]
+    const g=new T.Group()
+    g.position.set(wx,.1,wz)
+    g.rotation.y=Math.atan2(nx-wx,nz-wz)
+    const top=new T.Mesh(streetBarGeo,streetGateMat);top.position.y=6.5;g.add(top)
+    for(const sx of [-7,7]){
+      const pil=new T.Mesh(streetPillarGeo,streetGateMat);pil.position.set(sx,3.25,0);g.add(pil)
+    }
+    streetGpGroup.add(g)
+  }
+  root.add(streetGpGroup)
+
+  let trackId='coastal'
+  let liveryId='classic_red_gold'
+  let wetTrackOverride=false
+  let splitPopupEl=null
+  let splitPopupTimer=0
+  const aiPositionsScratch=[]
+
+  function showSplitPopup(sector,delta,color,split){
+    if(typeof document==='undefined')return
+    if(!splitPopupEl){
+      splitPopupEl=document.createElement('div')
+      splitPopupEl.id='f1SplitPopup'
+      splitPopupEl.className='f1-split-popup'
+      document.body.appendChild(splitPopupEl)
+    }
+    const sign=delta===null?'':(delta<=0?`${delta.toFixed(2)}s`:`+${delta.toFixed(2)}s`)
+    splitPopupEl.dataset.tone=color||'green'
+    splitPopupEl.textContent=`SECTOR ${sector}  ·  ${formatF1Time(split)}${sign?'  ('+sign+')':''}`
+    splitPopupEl.hidden=false
+    splitPopupTimer=3.0
+  }
+
+  function setLivery(id,suitColors=null){
+    liveryId=id||'classic_red_gold'
+    if(liveryId==='match_suit'&&suitColors){
+      playerCarRig.setSuitPalette(suitColors.primary,suitColors.accent,suitColors.glow)
+      return liveryId
+    }
+    const liv=F1_LIVERIES.find(l=>l.id===liveryId)||F1_LIVERIES[0]
+    playerCarRig.setSuitPalette(liv.primary,liv.accent,liv.glow)
+    return liv.id
+  }
+
+  function selectTrack(id){
+    trackId=id==='manhattan_street'?'manhattan_street':'coastal'
+    streetGpGroup.visible=trackId==='manhattan_street'
+    return trackId
+  }
+
+  function setWetTrack(on){
+    wetTrackOverride=!!on
+    return wetTrackOverride
+  }
+
+  function startQualifying(pos){
+    race.startQualifying()
+    if(pos)prevPos.copy(pos)
+    syncAiCars(0,0)
+    if(raceEl)raceEl.textContent='F1 QUALIFYING   ·   1-LAP FLYING SHOOTOUT   ·   HOLD GRID'
+  }
+
+  function requestPitStop(hooks={}){
+    if(!driving)return false
+    triggerPitStop(carState,'soft')
+    hooks.notify?.('PIT LANE SERVICE   /   2.5s Tire Change & Full ERS Recharge',2.2)
+    hooks.ping?.()
+    return true
+  }
+
   function resetBollards(){
     for(const b of bollards){
       b.knocked=false;b.vx=b.vy=b.vz=0
@@ -1257,22 +1359,38 @@ export function makeF1Circuit(scene){
 
   function updateCar(dt,time,input,camera,hooks={}){
     if(!driving)return null
-    const wet=!!hooks.wet
+    const wet=!!hooks.wet||wetTrackOverride
+    aiPositionsScratch.length=0
+    for(let i=0;i<aiCarsRig.length;i++){
+      const p=aiCarsRig[i].rig.group.position
+      aiPositionsScratch.push({x:p.x,z:p.z})
+    }
     const effInput={
-      throttle:(input.throttle||0)*(wet?.88:1),
-      brake:(input.brake||0)*(wet?.86:1),
+      throttle:(input.throttle||0)*(wet?.9:1),
+      brake:(input.brake||0)*(wet?.88:1),
       steer:input.steer||0,
       boost:!!input.boost,
-      holdGrid:race.phase==='countdown'
+      holdGrid:race.phase==='countdown',
+      wetTrack:wet,
+      aiPositions:aiPositionsScratch
     }
     stepF1CarPhysics(carState,effInput,dt,trackData)
-    // Working Pit-Stop Lane: slow down inside marked pit box zone to refill ERS to 100%!
+    slipStreaks.visible=!!carState.slipstreaming
+    if(carState.slipstreaming){
+      slipMat.opacity=.32+.22*Math.sin(time*24)
+    }
+    sprayGroup.visible=wet&&Math.abs(carState.speed)>14
+    if(sprayGroup.visible){
+      const sc=clamp(Math.abs(carState.speed)/68,.35,1.4)
+      sprayGroup.scale.set(1,sc,sc)
+    }
+    // Working Pit-Stop Lane: slow down inside marked pit box zone for full 2.5s tire & ERS service!
     pitStopCooldown=Math.max(0,pitStopCooldown-dt)
     const inPitZone=carState.x>-465&&carState.x<-325&&carState.z>-1356&&carState.z<-1340
-    if(inPitZone&&carState.speed<22&&carState.ers<.99&&pitStopCooldown<=0){
-      carState.ers=1.0
-      pitStopCooldown=6.0
-      hooks.notify?.('PIT STOP COMPLETE   /   ERS 100% · Fresh Soft Tires!',1.8)
+    if(inPitZone&&carState.speed<22&&(carState.ers<.99||carState.tireWear>.15)&&pitStopCooldown<=0){
+      triggerPitStop(carState,carState.tireCompound==='soft'?'medium':'soft')
+      pitStopCooldown=7.5
+      hooks.notify?.(`PIT STOP IN PROGRESS   /   2.5s Fresh ${carState.tireCompound.toUpperCase()} Tires & 100% ERS`,2.4)
       hooks.ping?.()
     }
     // Knockable foam apex bollards physics
@@ -1391,7 +1509,13 @@ export function makeF1Circuit(scene){
         ping?.()
       }else if(ev.type==='sector'){
         ping?.()
+        showSplitPopup(ev.sector,ev.delta,ev.color,ev.split)
         notify?.(`SECTOR ${ev.sector}   /   ${formatF1Time(ev.split)}`,1.1)
+      }else if(ev.type==='qualifying_done'){
+        prime?.(0)
+        notify?.(`QUALIFYING COMPLETE · P${ev.gridPos} ON GRID   /   FLYING LAP ${formatF1Time(ev.lapTime)}`,4.2)
+        gateGroup.visible=false
+        nextGateMesh.visible=false
       }else if(ev.type==='lap'){
         prime?.(1)
         if(ev.isRecord&&currentLapFrames.length>4)bestLapFrames=[...currentLapFrames]
@@ -1414,13 +1538,21 @@ export function makeF1Circuit(scene){
       }
     }
 
+    if(splitPopupTimer>0){
+      splitPopupTimer=Math.max(0,splitPopupTimer-dt)
+      if(splitPopupTimer===0&&splitPopupEl)splitPopupEl.hidden=true
+    }
+
     if(!race.active){
       gateGroup.visible=false
       nextGateMesh.visible=false
       if(driving&&raceEl){
         const ersPct=Math.round(carState.ers*100)
+        const tirePct=Math.max(0,Math.round((1-(carState.tireWear||0))*100))
         const drsTag=carState.drsOpen?' · DRS ON':''
-        raceEl.textContent=`STARK GP #01   ·   GEAR ${carState.gearLabel}   ·   ERS ${ersPct}%${drsTag}   ·   [V] ${camMode==='tcam'?'T-CAM':'CHASE'}   ·   [F] EXIT`
+        const slipTag=carState.slipstreaming?' · SLIPSTREAM':''
+        const wetTag=wetTrackOverride?' · WET':''
+        raceEl.textContent=`STARK GP #01   ·   G${carState.gearLabel}   ·   ERS ${ersPct}%   ·   ${(carState.tireCompound||'soft').toUpperCase()} ${tirePct}%${drsTag}${slipTag}${wetTag}   ·   [V] ${camMode==='tcam'?'T-CAM':'CHASE'}   ·   [F] EXIT`
       }
       return
     }
@@ -1439,11 +1571,15 @@ export function makeF1Circuit(scene){
 
     if(raceEl){
       const bestText=race.bestLap?` · BEST ${formatF1Time(race.bestLap)}`:''
-      const carExtra=driving?` · G${carState.gearLabel} · ERS ${Math.round(carState.ers*100)}%${carState.drsOpen?' [DRS]':''}`:''
+      const tirePct=Math.max(0,Math.round((1-(carState.tireWear||0))*100))
+      const slipTag=carState.slipstreaming?' [DRAFT]':''
+      const pitTag=carState.pitTimer>0?` [PIT ${carState.pitTimer.toFixed(1)}s]`:''
+      const carExtra=driving?` · G${carState.gearLabel} · ERS ${Math.round(carState.ers*100)}% · TIRE ${tirePct}%${carState.drsOpen?' [DRS]':''}${slipTag}${pitTag}`:''
+      const modeTitle=race.qualifying?'F1 QUALI':'F1 GP'
       if(race.phase==='countdown'){
-        raceEl.textContent=`F1 GRAND PRIX   ·   LIGHTS ${res.lights}/5   ·   ${driving?'REV THROTTLE [W]':'HOLD GRID'}`
+        raceEl.textContent=`${modeTitle}   ·   LIGHTS ${res.lights}/5   ·   ${driving?'REV THROTTLE [W]':'HOLD GRID'}`
       }else{
-        raceEl.textContent=`F1 GP  P${res.position}/4   ·   LAP ${race.lap}/${F1_TOTAL_LAPS}   ·   ${formatF1Time(race.lapTime)}${carExtra}${bestText}`
+        raceEl.textContent=`${modeTitle}  P${res.position}/4   ·   LAP ${race.lap}/${race.qualifying?1:F1_TOTAL_LAPS}   ·   ${formatF1Time(race.lapTime)}${carExtra}${bestText}`
       }
     }
 
@@ -1916,7 +2052,9 @@ export function makeF1Circuit(scene){
   return {
     root,bounds,points,tangents,rights,checkpoints,length,
     playerCarRig,
-    startGridPose,nearGrid,nearCar,startRace,clear,reset,groundAt,update,ray,separate,damage,
+    startGridPose,nearGrid,nearCar,startRace,startQualifying,requestPitStop,
+    setLivery,selectTrack,setWetTrack,
+    clear,reset,groundAt,update,ray,separate,damage,
     enterCar,exitCar,updateCar,toggleCameraMode,resetCarToTrack,parkCarOnGrid,
     get driving(){return driving},
     get camMode(){return camMode},
@@ -1925,6 +2063,9 @@ export function makeF1Circuit(scene){
     get phase(){return race.phase},
     get lap(){return race.lap},
     get position(){return race.position},
-    get bestLap(){return race.bestLap}
+    get bestLap(){return race.bestLap},
+    get trackId(){return trackId},
+    get liveryId(){return liveryId},
+    get wetTrack(){return wetTrackOverride}
   }
 }

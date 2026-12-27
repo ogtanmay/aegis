@@ -30,6 +30,9 @@ export function buildSkillList(kit,{hulkbuster=false,inPatrol=false}={}){
       {id:'hb_breaker', label:'Seismic Breaker',short:'BRK',   color:'#ff4458', desc:'Overcharged radial shock'},
       {id:'hb_eject',   label:'Eject Suit',     short:'EXIT',  color:'#d8e8ff', desc:'Return to standard armor'}
     )
+  }else if(kit?.rivalsEndgameModel||kit?.rivalsOnly){
+    // Mark 86 (Marvel Rivals Endgame model) uses the bottom combat bar & direct bindings only.
+    return []
   }else if(kit?.rivals){
     list.push(
       {id:'rv_missiles', label:'Micro-Missiles', short:'MSL',  color:'#ffcf54', desc:'Volley of homing rockets'},
@@ -66,7 +69,6 @@ export function buildSkillList(kit,{hulkbuster=false,inPatrol=false}={}){
   // Tactical update keybinds adapted into the wheel (available on all suits!)
   list.push(
     {id:'legion',    label:'Iron Legion',    short:'LGN',  color:'#68b8ff', desc:'Toggle suit swarm escorts'},
-    {id:'wingman',   label:'Cast Wingman',   short:'ALLY', color:'#42ff9c', desc:'Call War Machine / Rescue'},
     {id:'suit_swap', label:'Emergency Swap', short:'SWAP', color:'#ffcf54', desc:'Mid-air armor hot-swap'},
     {id:'forge',     label:'Suit Forge',     short:'FRG',  color:'#ffb84d', desc:'Open modular circuit forge'}
   )
@@ -245,8 +247,9 @@ export function createSkillWheel({sound,onTrigger,onSelect,getSkills,getCooldown
   }
 
   function show(){
+    const list=currentList()
+    if(!list.length)return
     ensureWheel()
-    currentList()
     open=true
     hoveredIdx=selectedIdx
     if(el){el.hidden=false;el.style.display='flex';renderWheel()}

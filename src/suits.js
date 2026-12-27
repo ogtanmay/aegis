@@ -6,44 +6,43 @@ import {wardrobe20} from './wardrobe20.js'
 // Balance and drive geometry. The three jet factors multiply radius, length,
 // and pulse frequency, in that order. No aspect of the palette affects balance.
 const manifest=[
-  ['Titan',   'Balanced',      35,102,1,   .165,[1,1,1]],
-  ['Vector',  'High velocity', 46,146,.83, .19, [.75,1.48,1.72]],
-  ['Bastion', 'Heavy impact',  30, 88,1.34,.125,[1.52,.83,.68]],
-  ['Vesper',  'Interceptor',   43,138,.92, .17, [.84,1.35,1.58]],
-  ['Nacre',   'Orbital guard', 34,101,1.09,.12, [1.12,.8,1.23]],
-  ['Fathom',  'Long range',    37,109,.93, .081,[1.33,.75,.73]],
-  ['Specter', 'Silent drift',  42,129,.9,  .111,[.6,1.16,.5]],
-  ['Kestrel', 'Agile flier',   49,135,.81, .137,[.9,1.24,2.1]],
-  ['Forge',   'Breaker',       28, 93,1.44,.207,[1.44,1.22,.78]],
-  ['Aurora',  'Light sail',    40,125,.86, .107,[.89,1.53,.61]],
-  ['Ronin',   'Close combat',  39,106,1.24,.183,[.72,.96,2.3]],
-  ['Pulsar',  'Pulse drive',   36,152,.95, .253,[1.04,1.45,1.85]],
-  ['Atlas',   'Ironclad',      26, 82,1.55,.14, [1.63,.69,.55]],
-  ['Squall',  'Polar rush',    45,134,.97, .175,[.77,1.42,1.49]],
-  ['Flux',    'Overdrive',     41,158,.84, .232,[1.27,1.18,2.6]],
-  ['Stratos', 'Slipstream',    48,165,.88, .127,[.74,1.68,1.27]],
-  ['Onyx',    'Night watch',   31,101,1.47,.182,[1.34,.9,.72]],
-  ['Helios',  'Solar flare',   42,139,1.07,.148,[1.02,1.39,1.29]],
-  ['Manta',   'Glider wings',    47,133,.91, .104,[1.17,1.03,.86]],
-  ['Citadel', 'Power gauntlets',  29, 96,1.48,.142,[1.46,.92,.62]],
-  ['Comet',   'Vector boots',  44,174,.79, .247,[.67,1.78,2.38]],
-  ['Warden',  'Sky patrol',    36,116,1.13,.101,[.94,1.11,1.42]],
-  ['Prism',   'Split field',   41,131,1.04,.154,[1.12,1.33,1.16]],
-  ['Halcyon', 'Twin turbine',  34,126,1.12,.122,[1.39,1.16,1.94]],
-  ['Eclipse', 'Night raid',    43,149,.98, .192,[.87,1.55,.93]],
-  ['Seraph','Solar wings',44,141,.94,.13,[.88,1.39,.83]],
-  ['Barrage','Cascade drive',32,101,1.14,.18,[1.38,.83,1.42]],
-  ['Mark 50','Bleeding Edge nanotech',41,142,1.16,.135,[1.08,1.42,1.72]],
-  ['Bleeding Edge','Comic nanotech armor',44,150,1.2,.145,[1.02,1.48,1.86]],
-  ['Mark 47','Modular combat armor',43,148,.94,.172,[.91,1.36,1.64]],
-  ['Mark 85','Endgame nanotech armor',45,158,1.12,.158,[1.04,1.52,1.91]],
-  ['Starboost','Sub-orbital hyper-velocity',50,178,1.02,.18,[.95,1.82,2.15]],
-  ['Hulkbuster','Mark 44 heavy exo-frame',29,108,1.72,.13,[1.72,1.14,.62]],
-  ['Rescue','Mark 49 drone defense armor',46,162,1.08,.128,[.88,1.54,1.84]],
-  ['Stealth','Mark 15 optical camo armor',47,156,1.14,.118,[.66,1.38,.64]],
-  ['Silver Centurion','Mark 33 heavy munitions',41,146,1.28,.155,[1.14,1.36,1.76]],
-  ['Model 51','Model-Prime Chronovium armor',46,172,1.22,.168,[1.12,1.58,2.08]],
-  ['Mark 42','Iron Man 3 prehensile armor',44,154,1.18,.152,[1.06,1.46,1.79]]
+  ['Titan',   'Balanced',      32, 82,1,   .165,[1,1,1]],
+  ['Vector',  'High velocity', 41,100,.83, .19, [.75,1.48,1.72]],
+  ['Bastion', 'Heavy impact',  28, 74,1.34,.125,[1.52,.83,.68]],
+  ['Vesper',  'Interceptor',   38, 96,.92, .17, [.84,1.35,1.58]],
+  ['Nacre',   'Orbital guard', 32, 82,1.09,.12, [1.12,.8,1.23]],
+  ['Fathom',  'Long range',    34, 86,.93, .081,[1.33,.75,.73]],
+  ['Specter', 'Silent drift',  37, 92,.9,  .111,[.6,1.16,.5]],
+  ['Kestrel', 'Agile flier',   42, 95,.81, .137,[.9,1.24,2.1]],
+  ['Forge',   'Breaker',       27, 76,1.44,.207,[1.44,1.22,.78]],
+  ['Aurora',  'Light sail',    36, 90,.86, .107,[.89,1.53,.61]],
+  ['Ronin',   'Close combat',  35, 84,1.24,.183,[.72,.96,2.3]],
+  ['Pulsar',  'Pulse drive',   34,100,.95, .253,[1.04,1.45,1.85]],
+  ['Atlas',   'Ironclad',      25, 70,1.55,.14, [1.63,.69,.55]],
+  ['Squall',  'Polar rush',    40, 94,.97, .175,[.77,1.42,1.49]],
+  ['Flux',    'Overdrive',     37,102,.84, .232,[1.27,1.18,2.6]],
+  ['Stratos', 'Slipstream',    42,104,.88, .127,[.74,1.68,1.27]],
+  ['Onyx',    'Night watch',   29, 80,1.47,.182,[1.34,.9,.72]],
+  ['Helios',  'Solar flare',   38, 96,1.07,.148,[1.02,1.39,1.29]],
+  ['Manta',   'Glider wings',  41, 94,.91, .104,[1.17,1.03,.86]],
+  ['Citadel', 'Power gauntlets',28,78,1.48,.142,[1.46,.92,.62]],
+  ['Comet',   'Vector boots',  40,106,.79, .247,[.67,1.78,2.38]],
+  ['Warden',  'Sky patrol',    34, 88,1.13,.101,[.94,1.11,1.42]],
+  ['Prism',   'Split field',   37, 94,1.04,.154,[1.12,1.33,1.16]],
+  ['Halcyon', 'Twin turbine',  32, 92,1.12,.122,[1.39,1.16,1.94]],
+  ['Eclipse', 'Night raid',    38, 99,.98, .192,[.87,1.55,.93]],
+  ['Seraph',  'Solar wings',   39, 96,.94, .13, [.88,1.39,.83]],
+  ['Barrage', 'Cascade drive', 30, 82,1.14,.18, [1.38,.83,1.42]],
+  ['Mark 50', 'Bleeding Edge nanotech',38,98,1.16,.135,[1.08,1.42,1.72]],
+  ['Bleeding Edge','Comic nanotech armor',40,101,1.2,.145,[1.02,1.48,1.86]],
+  ['Mark 47', 'Modular combat armor',39,99,.94,.172,[.91,1.36,1.64]],
+  ['Mark 85', 'Endgame nanotech armor',41,103,1.12,.158,[1.04,1.52,1.91]],
+  ['Starboost','Sub-orbital hyper-velocity',44,108,1.02,.18,[.95,1.82,2.15]],
+  ['Rescue',  'Mark 49 drone defense armor',41,102,1.08,.128,[.88,1.54,1.84]],
+  ['Stealth', 'Mark 15 optical camo armor',41,100,1.14,.118,[.66,1.38,.64]],
+  ['Silver Centurion','Mark 33 heavy munitions',38,97,1.28,.155,[1.14,1.36,1.76]],
+  ['Model 51','Model-Prime Chronovium armor',42,105,1.22,.168,[1.12,1.58,2.08]],
+  ['Mark 86', 'Marvel Rivals Endgame armor',43,108,1.26,.162,[1.14,1.62,2.12]]
 ]
 
 // Gaskets, graphite, shell, edge, accent, underplate, vents, light pipe,
@@ -86,8 +85,6 @@ export const finishes=[
  [0x10090b,0x29252a,0x9f1823,0xd5a64c,0xf6d47d,0x570e17,0x07080d,0x7be9ff,0xf1fdff,0xc08c3c,0xffedc4,0x73502d],
  // Starboost (Mark 39): ceramic white, obsidian charcoal, gold visor and icy cyan thrusters.
  [0x090b10,0x1d2028,0xeef2f7,0x2a2f3a,0xd8a84a,0x9aa4b2,0x05070c,0x5be4ff,0xe6fbff,0xc29542,0xffd772,0x6d7786],
- // Hulkbuster (Mark 44): heavy burgundy-crimson exo-plating, warm gold dome trim and high-output cyan-white cores.
- [0x12090a,0x2b2426,0x8f141e,0xe2b14c,0xf7d274,0x4f0b12,0x080608,0x7ceeff,0xf5ffff,0xc9963b,0xffe8a8,0x6e4e2a],
  // Rescue (Mark 49): royal metallic sapphire, champagne gold trim, brushed silver and ice-cyan emitters.
  [0x0a0e1b,0x232d48,0x213b8a,0xe6c37a,0xf5dc9e,0x132257,0x070b18,0x78ecff,0xf2fdff,0xcfa861,0xffe7b3,0x516594],
  // Stealth (Mark 15 Sneaky): radar-absorbent matte obsidian, dark gunmetal facets and low-observable tactical cyan.
@@ -96,8 +93,8 @@ export const finishes=[
  [0x0e0c10,0x2c3038,0xa81722,0xdce2ea,0xf2f6fa,0x5c0d15,0x08090c,0x66e6ff,0xf0fcff,0xbac2cc,0xe8eef5,0x6d7682],
  // Model 51 (Model-Prime Chronovium): stylized bold scarlet-crimson, bright champagne gold, dark carbon frame and vivid Chronovium cyan-white core.
  [0x090b12,0x1d222c,0xc91e28,0xf0c154,0xffdc7a,0x691019,0x060911,0x5cf2ff,0xf3ffff,0xd49d3b,0xffe89e,0x60492b],
- // Mark 42 (Iron Man 3 "Prodigal Son"): champagne-gold dominant plating, hot-rod crimson trim, carbon frame and bright ice-cyan arc core.
- [0x110d0b,0x22262e,0xdcb564,0xf0d284,0xab1c26,0x684824,0x090a0d,0x62e8ff,0xeffcff,0xb8242e,0xfff2c6,0x7d5d2d]
+ // Mark 86 (Marvel Rivals Endgame): lustrous Endgame crimson, forged gold titanium, obsidian under-frame and vivid Chronovium cyan-white arc core.
+ [0x0c090c,0x24262e,0xa91620,0xe2b34c,0xffda7a,0x580c15,0x06080d,0x64f0ff,0xf2ffff,0xc9963b,0xffedc2,0x6e4e2a]
 ]
 // These drives affect gameplay independently of optional high-detail geometry.
 const hardware={
@@ -114,12 +111,11 @@ const hardware={
   'Mark 47':{throttle:4.8,run:7.2,sprint:13.1,guard:.21,carry:.08,modularPod:true,veronica:true,tip:'Modular combat armor with twin micro-rockets (Skill Wheel + F) and Veronica Hulkbuster orbital drop (Ctrl+V).'},
   'Mark 85':{guard:.085,nano:true,refocuser:true,veronica:true,carry:.12,throttle:4.5,tip:'Endgame nanotech. Dorsal Lightning Refocuser widens Nanohammer and supercharges all Skill Wheel + F weapons.'},
   Starboost:{throttle:5.4,carry:.38,highAltitude:true,tip:'Mark 39 sub-orbital armor. Highest top speed, twin dorsal boosters, and rapid recharge above 120 m.'},
-  Hulkbuster:{gauntlet:1.65,guard:.06,throttle:3.6,run:6.2,sprint:11.8,hulkbuster:true,heavySlam:true,tip:'Mark 44 heavy exo-frame. +65% punch force, juggernaut charge smashes targets, Skill Wheel + F Thunderclap & Seismic Slam.'},
   Rescue:{guard:.07,carry:.91,throttle:5.0,rescueDrones:true,tip:'Mark 49 drone defense armor. Skill Wheel + F deploys 6 escort drones and wide repair barrier.'},
   Stealth:{guard:.14,carry:.42,throttle:5.2,stealthCamo:true,blades:true,tip:'Mark 15 Sneaky. Optical camo drops locks and deals 2.2× ambush hits · stealth blades (Skill Wheel + F).'},
   'Silver Centurion':{gauntlet:1.25,guard:.11,throttle:4.4,centurion:true,blades:true,modularPod:true,rotaryGun:true,autoTurret:true,tip:'Mark 33 heavy munitions. Energizer blades, auto-tracking shoulder gatling, wrist gun & missiles (Skill Wheel + F).'},
   'Model 51':{guard:.1,throttle:5.3,carry:.35,rivals:true,highAltitude:true,tip:'LMB Repulsor Blast · RMB Unibeam · J Melee · K Guard · Skill Wheel + F: Missiles, Chrono Blade, Overdrive, Nano Shield & Maximum Pulse.'},
-  'Mark 42':{guard:.085,nano:true,modularPod:true,prehensile:true,veronica:true,throttle:4.7,carry:.22,tip:'Iron Man 3 Prodigal Son armor. Prehensile gold/crimson flaps and full modular nanotech weapons (Skill Wheel + F).'}
+  'Mark 86':{guard:.085,throttle:5.5,carry:.42,rivals:true,rivalsOnly:true,rivalsEndgameModel:true,highAltitude:true,tip:'Marvel Rivals Endgame Iron Man · LMB Repulsor Blast · RMB Unibeam · Shift Hyper-Velocity · F Micro-Missiles · E Armor Overdrive · Q Maximum Pulse.'}
 }
 export const suits=manifest.map(([title,spec,cruise,boost,damage,charge,jet],i)=>({
  title,spec,cruise,boost,damage,charge,jet,color:finishes[i][7],
@@ -799,7 +795,8 @@ const drives=[
   [5,-2.14,.36,.086,26],[4,.74,.49,.30,-8],[8,1.07,.28,.126,15],
   [2,-.63,.32,.32,-7],[6,.16,.09,.38,9],[3,2.32,.08,.102,28],
   [4,-1.16,.41,.13,-13],[6,-.54,.48,.17,16],[8,1.91,.15,.092,-19],[3,-1.69,.23,.23,-12], [7,1.73,.11,.14,18], [5,-.32,.19,.32,-24], [6,.42,.18,.16,22], [7,.28,.24,.13,24], [4,.42,.21,.18,20], [7,.86,.16,.12,25], [8,.12,.22,.19,29],
-  [8,0,.38,.28,9], [6,1.15,.14,.14,21], [3,-.48,.16,.09,-14], [5,.54,.24,.21,19], [7,.92,.18,.15,27], [6,.78,.20,.17,23]
+  [6,1.15,.14,.14,21], [3,-.48,.16,.09,-14], [5,.54,.24,.21,19], [7,.92,.18,.15,27], [6,.78,.20,.17,23],
+  [2,1.65,.09,.12,30], [7,.96,.18,.15,28]
 ]
 function ribbonsGeometry(){
   const p=[],indices=[]
@@ -921,7 +918,8 @@ const movement=[
   [ .31, .33, .19, .48, .11, .02, 4.7,-.09, .136],
   [ .64,-.22, .02, .22, .26, .21, 3.1,-.28, .065],
   [.17,.21,.65,.16,.13,.087,3.54,.21,.124], [.43,.56,.18,.41,.13,.18,4.35,-.18,.19], [.24,.28,.12,.25,.16,.08,4.8,.16,.12], [.18,.16,.52,.12,.11,.05,4.9,.19,.09], [.12,.18,.24,.18,.12,.06,4.2,.16,.08], [.28,.31,.16,.22,.18,.09,5.1,.23,.12], [.34,.22,.48,.19,.15,.04,3.9,.21,.14],
-  [.46,.52,.14,.58,.24,.08,2.4,.22,.24], [.22,.24,.56,.15,.12,.07,4.4,.18,.1], [.14,.16,.28,.14,.1,.04,5.4,.21,.08], [.31,.35,.22,.34,.19,.11,4.1,.25,.16], [.26,.29,.34,.19,.14,.08,5.6,.24,.13], [.29,.33,.31,.23,.15,.09,5.0,.26,.14]
+  [.22,.24,.56,.15,.12,.07,4.4,.18,.1], [.14,.16,.28,.14,.1,.04,5.4,.21,.08], [.31,.35,.22,.34,.19,.11,4.1,.25,.16], [.26,.29,.34,.19,.14,.08,5.6,.24,.13], [.29,.33,.31,.23,.15,.09,5.0,.26,.14],
+  [-.18,-.21,-.12,-.08,.04,-.06,7.4,-.14,.05], [.24,.28,.30,.18,.13,.08,5.4,.22,.12]
 ]
 export function suitRig(rig){
   const {spine,head,limbs}=rig

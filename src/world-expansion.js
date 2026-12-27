@@ -1010,7 +1010,7 @@ export function createWorldExpansion(scene,{
   addPart({id:'ph_desk',mesh:deskGroup,cx:ph.x-8.5,cy:ph.y+.9,cz:ph.z+4.2,sx:4.4,sy:1.8,sz:2.6,hp:55,color:0xb88f6c})
 
   // Hall of Armor Display Bays along the North Panoramic Wall with REAL Suit Statues!
-  const hallSuitIds=[2,27,30,37]
+  const hallSuitIds=[2,27,30,35]
   const bayXs=[-9.5,-5.5,5.5,9.5]
   for(let bi=0;bi<bayXs.length;bi++){
     const bx=bayXs[bi]

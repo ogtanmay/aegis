@@ -29,7 +29,6 @@ export function createSuitWeaponPalette(finish,style='fluid',wrapMat=null){
   const heavy=style==='heavy'
   const comic=style==='comic'
   const chronovium=style==='chronovium'
-  const modular42=style==='modular42'
 
   const shellMetal=stealth?.62:heavy?.82:chronovium?.88:.86
   const shellRough=stealth?.36:chronovium?.17:comic?.22:.20
@@ -51,15 +50,12 @@ export function createSuitWeaponPalette(finish,style='fluid',wrapMat=null){
     color:hotHex,emissive:glowHex,emissiveIntensity:emissiveBoost*1.25,
     metalness:.14,roughness:.14
   }))
-  // Mark 42 ("Prodigal Son") puts champagne-gold on primary broad panels with crimson trim accents.
-  const primary=modular42?shell:shell
-  const trim=modular42?accent:accent
   const rimHex=stealth?edgeHex:accentHex
 
   return {
     style,
     hex:{shell:shellHex,edge:edgeHex,accent:accentHex,under:underHex,dark:darkHex,frame:frameHex,glow:glowHex,hot:hotHex,rim:rimHex},
-    shell:primary,edge,accent:trim,under,dark,frame,glow,hot
+    shell,edge,accent,under,dark,frame,glow,hot
   }
 }
 
@@ -67,12 +63,11 @@ export function suitWeaponStyle(id){
   if(id===27)return 'fluid'
   if(id===28)return 'comic'
   if(id===30)return 'endgame'
-  if(id===32)return 'heavy'
-  if(id===33)return 'rescue'
-  if(id===34)return 'stealth'
-  if(id===35)return 'centurion'
+  if(id===32)return 'rescue'
+  if(id===33)return 'stealth'
+  if(id===34)return 'centurion'
+  if(id===35)return 'chronovium'
   if(id===36)return 'chronovium'
-  if(id===37)return 'modular42'
   return 'classic'
 }
 
@@ -111,11 +106,6 @@ export function createNanoshieldMesh(label,palette){
     outerPts=[[.11,.38],[.31,.21],[.29,-.21],[.11,-.38],[-.11,-.38],[-.29,-.21],[-.31,.21],[-.11,.38]]
     innerPts=[[.08,.29],[.23,.15],[.21,-.15],[.08,-.29],[-.08,-.29],[-.21,-.15],[-.23,.15],[-.08,.29]]
     wingPts=[[.10,.35],[.27,.19],[.25,.05],[.09,.19],[-.09,.19],[-.25,.05],[-.27,.19],[-.10,.35]]
-  }else if(style==='modular42'){
-    // Iron Man 3 Mark 42: layered champagne-gold modular armor buckler with crimson corner clamps
-    outerPts=[[0,.36],[.24,.21],[.22,-.19],[0,-.36],[-.22,-.19],[-.24,.21]]
-    innerPts=[[0,.27],[.18,.15],[.16,-.14],[0,-.27],[-.16,-.14],[-.18,.15]]
-    wingPts=[[0,.33],[.20,.19],[.18,.08],[.08,.14],[0,.19],[-.08,.14],[-.18,.08],[-.20,.19]]
   }else{
     // Mark 50 / Mark 85 / Bleeding Edge / Rescue / Silver Centurion / Classic: contoured nanotech hex-kite
     outerPts=[[0,.37],[.255,.19],[.22,-.20],[0,-.37],[-.22,-.20],[-.255,.19]]
@@ -147,7 +137,7 @@ export function createNanoshieldMesh(label,palette){
   shield.add(browMesh)
 
   // Lower mirror keel clamp
-  const lowerClamp=new T.Mesh(brow.geometry,style==='modular42'?accent:edge)
+  const lowerClamp=new T.Mesh(brow.geometry,edge)
   lowerClamp.rotation.z=PI
   lowerClamp.scale.set(.82,.72,1)
   lowerClamp.position.z=.016
@@ -289,7 +279,7 @@ export function buildSpecialtyWristBlades({limbs,modules,label,finish,style,wrap
   }
 }
 
-// Full upgraded Nanotech Weapon Suite (Mark 50, Bleeding Edge, Mark 85, Mark 42)
+// Full upgraded Nanotech Weapon Suite (Mark 50, Bleeding Edge, Mark 85)
 // Every weapon uses sculpted composite beveled 3D geometry & suit-specific finishes.
 export function buildNanotechSuite({limbs,spine},modules,label='Mark 50',finish=null,style='fluid'){
   const pal=createSuitWeaponPalette(finish,style)
@@ -298,8 +288,6 @@ export function buildNanotechSuite({limbs,spine},modules,label='Mark 50',finish=
   // 1. Sculpted Tapered Nanoblades (beveled ExtrudeGeometry + emitter cuff + fuller + plasma edge)
   const bladePts=style==='comic'
     ?[[-.042,.12],[.042,.12],[.068,-.22],[.052,-.44],[0,-.65],[-.052,-.44],[-.068,-.22]]
-    :style==='modular42'
-    ?[[-.044,.11],[.044,.11],[.058,-.24],[.042,-.43],[0,-.60],[-.042,-.43],[-.058,-.24]]
     :[[-.046,.115],[.046,.115],[.064,-.23],[.048,-.45],[0,-.63],[-.048,-.45],[-.064,-.23]]
   const {geometry:bladeGeo}=extrude(bladePts,.028,{bevelSize:.011,bevelThickness:.008,bevelSegments:3})
 
@@ -361,7 +349,7 @@ export function buildNanotechSuite({limbs,spine},modules,label='Mark 50',finish=
     bladeParts.push(cuffTrim)
 
     for(const offset of [-.075,.075]){
-      const blade=new T.Mesh(bladeGeo,style==='modular42'?shell:accent)
+      const blade=new T.Mesh(bladeGeo,accent)
       blade.position.set(offset,-.135,-.148)
       blade.rotation.y=offset>0?-.14:.14
       blade.visible=false
@@ -370,7 +358,7 @@ export function buildNanotechSuite({limbs,spine},modules,label='Mark 50',finish=
       assembly.add(blade)
       bladeParts.push(blade)
 
-      const spinePlate=new T.Mesh(new T.BoxGeometry(.020,.34,.024),style==='modular42'?accent:shell)
+      const spinePlate=new T.Mesh(new T.BoxGeometry(.020,.34,.024),shell)
       spinePlate.position.set(offset,-.15,-.145)
       spinePlate.visible=false
       assembly.add(spinePlate)

@@ -884,12 +884,20 @@ export function makeIncidents({scene,camera,fx,land,trace,sound,notify,hurt,alar
     let pace=range>14?5.29:4.09
     if(aerial)pace=clip(range*.98,5.5,26.8)
     desired.copy(flatDir).multiplyScalar(clip((Math.hypot(delta.x,delta.z)-standing)*2.12,-2.62,pace))
-    if(range<12){
-     const strafe=(rig.jet?3.5:range<2.85?.37:1.22)*side
+    // Item 49: Flanking & Cover-Seeking Drone AI (lateral pincer arcs & LOS-breaking strafe)
+    if(rig.jet||rig.elite){
+     const flankStrafe=e.flank*(rig.jet?6.4:3.2)*(e.ranged>.65?1.35:.75)
+     desired.x+=flatDir.z*flankStrafe;desired.z-=flatDir.x*flankStrafe
+     if(e.hp<e.maxHP*.45&&range<18){
+      desired.x+=(-flatDir.x*2.4+flatDir.z*e.flank*4.8)
+      desired.z+=(-flatDir.z*2.4-flatDir.x*e.flank*4.8)
+     }
+    }else if(range<12){
+     const strafe=(range<2.85?.37:1.22)*side
      desired.x+=flatDir.z*strafe;desired.z-=flatDir.x*strafe
     }
     if(aerial){
-     const targetY=max(e.floor+.041,hero.y+(rig.jet?1.5+1.07*side:hero.y>e.floor+2?.17:0))
+     const targetY=max(e.floor+.041,hero.y+(rig.jet?2.4+1.35*side:hero.y>e.floor+2?.17:0))
      desired.y=clip((targetY-p.y)*2.13,-17,17)
     }
     if(free&&close&&e.cool<=0&&sight(offset(p,e.h),focus)){

@@ -193,7 +193,7 @@ export function maneuvers(scene,sound){
       return true
    }
    if(burst>0){
-     v.lerp(dashDir.clone().multiplyScalar(167),1-Math.exp(-dt*26));return true
+     v.lerp(dashDir.clone().multiplyScalar(111),1-Math.exp(-dt*26));return true
    }
    if(active&&slide){
       const l=lateral.dot(v),u=clock/duration

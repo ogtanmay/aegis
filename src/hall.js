@@ -441,7 +441,30 @@ export function createTonyNpc(parent,initialOutfitId){
   bridge.position.set(0,.011,.117)
   aviatorGroup.add(bridge)
   aviatorGroup.visible=false
-  headAnchor.add(stache,chinBeard,soulPatch,aviatorGroup)
+
+  // Sculpted full rear-crown, occipital & nape hair cap so no bald patch ever shows behind Tony's head
+  const backHairMat=new T.MeshStandardMaterial({color:0x1a1412,roughness:.84,metalness:.04})
+  const backHairGroup=new T.Group()
+  backHairGroup.name='Tony · Rear Hair Volume'
+  const crownCap=new T.Mesh(new T.SphereGeometry(.104,16,12),backHairMat)
+  crownCap.scale.set(1.01,.96,.92)
+  crownCap.position.set(0,.036,-.024)
+  const occiputCap=new T.Mesh(new T.SphereGeometry(.094,14,10),backHairMat)
+  occiputCap.scale.set(.97,.88,.84)
+  occiputCap.position.set(0,-.014,-.032)
+  const napeTaper=new T.Mesh(new T.CylinderGeometry(.072,.054,.062,12),backHairMat)
+  napeTaper.scale.set(1.06,1,.64)
+  napeTaper.position.set(0,-.052,-.046)
+  napeTaper.rotation.x=.22
+  backHairGroup.add(crownCap,occiputCap,napeTaper)
+  for(const s of [-1,1]){
+    const rearTemple=new T.Mesh(new T.SphereGeometry(.052,10,8),backHairMat)
+    rearTemple.scale.set(.62,1.16,1.02)
+    rearTemple.position.set(s*.076,.014,-.024)
+    backHairGroup.add(rearTemple)
+  }
+
+  headAnchor.add(stache,chinBeard,soulPatch,aviatorGroup,backHairGroup)
   group.add(headAnchor)
 
   const p={
@@ -485,6 +508,7 @@ export function createTonyNpc(parent,initialOutfitId){
     p.skin=o.skin??0xd9a17f
     p.handColor=o.handColor??null
     p.hair=o.hair??0x1a1412
+    backHairMat.color.setHex(p.hair)
 
     // Arc Reactor style (circle vs Avengers 1 triangle)
     const showArc=o.arcVisible!==false
@@ -702,59 +726,179 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   rim.position.set(0,4.5,0)
   scene.add(rim)
 
-  const floorMat=new T.MeshStandardMaterial({color:0x0f1722,metalness:.78,roughness:.26})
-  const steelMat=new T.MeshStandardMaterial({color:0x222c3a,metalness:.84,roughness:.3})
-  const trimMat=new T.MeshStandardMaterial({color:0x54d8ff,emissive:0x1b8fb8,emissiveIntensity:1.5,metalness:.2,roughness:.2})
-  const goldMat=new T.MeshStandardMaterial({color:0xffc85e,emissive:0x8c5610,emissiveIntensity:1.2,metalness:.82,roughness:.2})
-  const glassMat=new T.MeshStandardMaterial({color:0x78c8e8,transparent:true,opacity:.12,metalness:.2,roughness:.1,side:T.DoubleSide,depthWrite:false})
+  const floorMat=new T.MeshStandardMaterial({color:0x0e1622,metalness:.82,roughness:.24})
+  const floorDarkMat=new T.MeshStandardMaterial({color:0x09101a,metalness:.72,roughness:.36})
+  const steelMat=new T.MeshStandardMaterial({color:0x202b3b,metalness:.86,roughness:.28})
+  const darkSteelMat=new T.MeshStandardMaterial({color:0x131b26,metalness:.84,roughness:.34})
+  const brushedMat=new T.MeshStandardMaterial({color:0x36465c,metalness:.88,roughness:.22})
+  const wallMat=new T.MeshStandardMaterial({color:0x101824,metalness:.68,roughness:.44,side:T.BackSide})
+  const trimMat=new T.MeshStandardMaterial({color:0x54d8ff,emissive:0x1b8fb8,emissiveIntensity:1.65,metalness:.2,roughness:.2})
+  const softCyanMat=new T.MeshStandardMaterial({color:0x389ec4,emissive:0x136a8a,emissiveIntensity:1.15,metalness:.25,roughness:.28})
+  const warmLightMat=new T.MeshStandardMaterial({color:0xfff1d6,emissive:0xffd89c,emissiveIntensity:1.8,metalness:.1,roughness:.2})
+  const goldMat=new T.MeshStandardMaterial({color:0xffc85e,emissive:0x8c5610,emissiveIntensity:1.3,metalness:.82,roughness:.2})
+  const glassMat=new T.MeshStandardMaterial({color:0x78c8e8,transparent:true,opacity:.13,metalness:.2,roughness:.08,side:T.DoubleSide,depthWrite:false})
+  const holoMat=new T.MeshBasicMaterial({color:0x66e6ff,transparent:true,opacity:.42,side:T.DoubleSide})
 
-  const floor=new T.Mesh(new T.CylinderGeometry(17.6,17.6,.3,56),floorMat)
+  // Multi-tier Stark workshop deck: dark titanium base, recessed central inlay & raised bay apron
+  const floor=new T.Mesh(new T.CylinderGeometry(17.6,17.6,.3,64),floorMat)
   floor.position.y=-.15;room.add(floor)
-  for(const r of [3.4,7.5,12.4,16.5]){
-    const ring=new T.Mesh(new T.RingGeometry(r-.045,r+.045,64),trimMat)
-    ring.rotation.x=-PI/2;ring.position.y=.008;room.add(ring)
+  const floorInlay=new T.Mesh(new T.CylinderGeometry(9.8,9.8,.014,56),floorDarkMat)
+  floorInlay.position.y=.003;room.add(floorInlay)
+  const bayApron=new T.Mesh(new T.RingGeometry(10.8,17.5,64),darkSteelMat)
+  bayApron.rotation.x=-PI/2;bayApron.position.y=.006;room.add(bayApron)
+  for(const [r,w,m] of [[2.35,.045,goldMat],[3.4,.055,trimMat],[7.5,.04,softCyanMat],[10.8,.06,trimMat],[14.4,.04,softCyanMat],[16.6,.05,trimMat]]){
+    const ring=new T.Mesh(new T.RingGeometry(r-w,r+w,64),m)
+    ring.rotation.x=-PI/2;ring.position.y=.011;room.add(ring)
   }
+  // Perimeter rotunda wall & acoustic vertical ribbing
+  const rotundaWall=new T.Mesh(new T.CylinderGeometry(17.35,17.35,7.9,48,1,true),wallMat)
+  rotundaWall.position.y=3.95;room.add(rotundaWall)
+  const wallBasePlinth=new T.Mesh(new T.CylinderGeometry(17.1,17.3,.55,48,1,true),darkSteelMat)
+  wallBasePlinth.position.y=.275;room.add(wallBasePlinth)
 
-  const ceiling=new T.Mesh(new T.CylinderGeometry(17.6,17.6,.3,56),steelMat)
+  // Upper Mezzanine Catwalk Ring (y = 4.65) with glass safety railing & stanchions
+  const catwalkDeck=new T.Mesh(new T.RingGeometry(14.75,17.3,64),darkSteelMat)
+  catwalkDeck.rotation.x=-PI/2;catwalkDeck.position.y=4.62;room.add(catwalkDeck)
+  const catwalkFascia=new T.Mesh(new T.TorusGeometry(14.78,.09,8,64),brushedMat)
+  catwalkFascia.rotation.x=PI/2;catwalkFascia.position.y=4.56;room.add(catwalkFascia)
+  const catwalkGlow=new T.Mesh(new T.TorusGeometry(14.72,.028,8,64),softCyanMat)
+  catwalkGlow.rotation.x=PI/2;catwalkGlow.position.y=4.46;room.add(catwalkGlow)
+  const catwalkRail=new T.Mesh(new T.TorusGeometry(14.84,.035,8,64),brushedMat)
+  catwalkRail.rotation.x=PI/2;catwalkRail.position.y=5.48;room.add(catwalkRail)
+  const catwalkGlass=new T.Mesh(new T.CylinderGeometry(14.84,14.84,.78,48,1,true),glassMat)
+  catwalkGlass.position.y=5.06;room.add(catwalkGlass)
+
+  // Architectural Ceiling + Glowing Stark Arc-Reactor Ceiling Oculus
+  const ceiling=new T.Mesh(new T.CylinderGeometry(17.6,17.6,.3,56),darkSteelMat)
   ceiling.position.y=7.8;room.add(ceiling)
-  for(let i=0;i<8;i++){
-    const a=i*PI/4
-    const beam=new T.Mesh(new T.BoxGeometry(.35,.32,34.2),steelMat)
-    beam.position.set(0,7.48,0);beam.rotation.y=a;room.add(beam)
-    const pillar=new T.Mesh(new T.BoxGeometry(.55,7.8,.55),steelMat)
-    pillar.position.set(sin(a)*16.5,3.9,cos(a)*16.5);room.add(pillar)
-    const strip=new T.Mesh(new T.BoxGeometry(.09,6.6,.09),trimMat)
-    strip.position.set(sin(a)*16.16,3.7,cos(a)*16.16);room.add(strip)
+  const oculusShroud=new T.Mesh(new T.TorusGeometry(5.6,.32,10,56),steelMat)
+  oculusShroud.rotation.x=PI/2;oculusShroud.position.y=7.52;room.add(oculusShroud)
+  const oculusOuterRing=new T.Mesh(new T.TorusGeometry(5.2,.085,8,56),trimMat)
+  oculusOuterRing.rotation.x=PI/2;oculusOuterRing.position.y=7.46;room.add(oculusOuterRing)
+  const oculusInnerRing=new T.Mesh(new T.TorusGeometry(2.85,.07,8,48),trimMat)
+  oculusInnerRing.rotation.x=PI/2;oculusInnerRing.position.y=7.46;room.add(oculusInnerRing)
+  const oculusCoreDisc=new T.Mesh(new T.CylinderGeometry(2.6,2.6,.08,40),new T.MeshBasicMaterial({color:0xb8f4ff,transparent:true,opacity:.26}))
+  oculusCoreDisc.position.y=7.56;room.add(oculusCoreDisc)
+
+  const ribGeo=new T.BoxGeometry(.34,.28,11.6)
+  const pillarGeo=new T.BoxGeometry(.58,7.8,.68)
+  const pillarTrimGeo=new T.BoxGeometry(.18,7.6,.12)
+  const pillarStripGeo=new T.BoxGeometry(.07,6.7,.07)
+  const stanchionGeo=new T.BoxGeometry(.06,.88,.06)
+  for(let i=0;i<12;i++){
+    const a=i*TAU/12
+    const sa=sin(a),ca=cos(a)
+    // Radial ceiling ribs from Oculus to perimeter wall
+    const rib=new T.Mesh(ribGeo,steelMat)
+    rib.position.set(sa*11.1,7.48,ca*11.1);rib.rotation.y=a;room.add(rib)
+    // Structural architectural wall buttresses
+    const pillar=new T.Mesh(pillarGeo,steelMat)
+    pillar.position.set(sa*16.85,3.9,ca*16.85);pillar.rotation.y=a;room.add(pillar)
+    const capTrim=new T.Mesh(pillarTrimGeo,brushedMat)
+    capTrim.position.set(sa*16.48,3.9,ca*16.48);capTrim.rotation.y=a;room.add(capTrim)
+    const strip=new T.Mesh(pillarStripGeo,i%2===0?trimMat:softCyanMat)
+    strip.position.set(sa*16.38,3.7,ca*16.38);strip.rotation.y=a;room.add(strip)
+    // Catwalk handrail stanchions
+    const st=new T.Mesh(stanchionGeo,brushedMat)
+    st.position.set(sa*14.84,5.06,ca*14.84);st.rotation.y=a;room.add(st)
   }
 
+  // Upgraded Central Stark Command Dais + Dual Counter-Rotating Holo Rings
   const consoleGroup=new T.Group()
-  const base=new T.Mesh(new T.CylinderGeometry(1.45,1.7,.92,28),steelMat)
-  base.position.y=.46;consoleGroup.add(base)
-  const collar=new T.Mesh(new T.TorusGeometry(1.45,.045,8,36),trimMat)
-  collar.rotation.x=PI/2;collar.position.y=.94;consoleGroup.add(collar)
+  const baseFoot=new T.Mesh(new T.CylinderGeometry(2.05,2.24,.18,8),darkSteelMat)
+  baseFoot.position.y=.09;consoleGroup.add(baseFoot)
+  const base=new T.Mesh(new T.CylinderGeometry(1.42,1.72,.82,8),steelMat)
+  base.position.y=.56;consoleGroup.add(base)
+  const baseDeck=new T.Mesh(new T.CylinderGeometry(1.56,1.44,.12,8),brushedMat)
+  baseDeck.position.y=.98;consoleGroup.add(baseDeck)
+  const waistGlow=new T.Mesh(new T.TorusGeometry(1.58,.032,8,40),goldMat)
+  waistGlow.rotation.x=PI/2;waistGlow.position.y=.52;consoleGroup.add(waistGlow)
+  const collar=new T.Mesh(new T.TorusGeometry(1.48,.042,8,40),trimMat)
+  collar.rotation.x=PI/2;collar.position.y=1.04;consoleGroup.add(collar)
+  const lensCore=new T.Mesh(new T.CylinderGeometry(.56,.62,.05,24),trimMat)
+  lensCore.position.y=1.05;consoleGroup.add(lensCore)
+  // 4 angled diagnostic holo touch-pads around the dais rim
+  const padGeo=new T.BoxGeometry(.48,.04,.28)
+  const padScreenGeo=new T.PlaneGeometry(.40,.20)
+  for(let i=0;i<4;i++){
+    const a=i*PI/2+PI/4
+    const padG=new T.Group()
+    padG.position.set(sin(a)*1.38,1.06,cos(a)*1.38)
+    padG.rotation.y=a
+    const pad=new T.Mesh(padGeo,darkSteelMat);pad.rotation.x=.38;padG.add(pad)
+    const scr=new T.Mesh(padScreenGeo,holoMat);scr.position.set(0,.028,.01);scr.rotation.x=-PI/2+.38;padG.add(scr)
+    consoleGroup.add(padG)
+  }
   const holoGlobe=new T.Mesh(
     new T.IcosahedronGeometry(.64,1),
-    new T.MeshBasicMaterial({color:0x66e6ff,wireframe:true,transparent:true,opacity:.78})
+    new T.MeshBasicMaterial({color:0x66e6ff,wireframe:true,transparent:true,opacity:.82})
   )
-  holoGlobe.position.y=1.98;consoleGroup.add(holoGlobe)
-  const holoRing=new T.Mesh(new T.TorusGeometry(.96,.024,8,40),trimMat)
-  holoRing.position.y=1.98;holoRing.rotation.x=PI*.35;consoleGroup.add(holoRing)
+  holoGlobe.position.y=2.04;consoleGroup.add(holoGlobe)
+  const holoRing=new T.Mesh(new T.TorusGeometry(.96,.022,8,44),trimMat)
+  holoRing.position.y=2.04;holoRing.rotation.x=PI*.35;consoleGroup.add(holoRing)
+  const holoRingOuter=new T.Mesh(new T.TorusGeometry(1.22,.016,8,48),goldMat)
+  holoRingOuter.position.y=2.04;holoRingOuter.rotation.x=-PI*.28;holoRingOuter.rotation.z=PI*.18;consoleGroup.add(holoRingOuter)
+  const holoBars=[]
+  const holoBarGeo=new T.BoxGeometry(.035,.46,.035)
+  for(let i=0;i<4;i++){
+    const a=i*PI/2
+    const bar=new T.Mesh(holoBarGeo,holoMat)
+    bar.position.set(sin(a)*1.12,2.04,cos(a)*1.12)
+    consoleGroup.add(bar);holoBars.push(bar)
+  }
   room.add(consoleGroup)
 
-  // Three browsable 13-bay wings cover all 38 armors cleanly (13 + 13 + 12).
+  // Rear Stark Atelier Master Workbench & Blueprint Wall Console (sits cleanly in the open z=-14 gallery arch)
+  const workshopGroup=new T.Group()
+  workshopGroup.position.set(0,0,-14.3)
+  const benchBase=new T.Mesh(new T.BoxGeometry(5.2,.92,1.18),darkSteelMat)
+  benchBase.position.y=.46;workshopGroup.add(benchBase)
+  const benchTop=new T.Mesh(new T.BoxGeometry(5.45,.09,1.32),brushedMat)
+  benchTop.position.y=.96;workshopGroup.add(benchTop)
+  const benchStrip=new T.Mesh(new T.BoxGeometry(5.1,.04,.04),trimMat)
+  benchStrip.position.set(0,.88,.62);workshopGroup.add(benchStrip)
+  // Twin translucent holographic blueprint monitors floating above the workbench
+  const holoMonGeo=new T.PlaneGeometry(1.75,.92)
+  for(const sx of [-1.25,1.25]){
+    const mon=new T.Mesh(holoMonGeo,holoMat)
+    mon.position.set(sx,1.76,-.18);mon.rotation.y=-sx*.12;workshopGroup.add(mon)
+    const rimBar=new T.Mesh(new T.BoxGeometry(1.78,.035,.04),trimMat)
+    rimBar.position.set(sx,1.28,-.18);rimBar.rotation.y=-sx*.12;workshopGroup.add(rimBar)
+    const topBar=new T.Mesh(new T.BoxGeometry(1.78,.035,.04),goldMat)
+    topBar.position.set(sx,2.24,-.18);topBar.rotation.y=-sx*.12;workshopGroup.add(topBar)
+  }
+  // Flanking precision armor-tool cabinets on left and right of workbench
+  const cabGeo=new T.BoxGeometry(1.15,1.72,.82)
+  for(const sx of [-3.65,3.65]){
+    const cab=new T.Mesh(cabGeo,steelMat)
+    cab.position.set(sx,.86,.15);cab.rotation.y=sx<0?.22:-.22;workshopGroup.add(cab)
+    const cabGlow=new T.Mesh(new T.BoxGeometry(.96,.045,.04),goldMat)
+    cabGlow.position.set(sx,1.56,.58);cabGlow.rotation.y=sx<0?.22:-.22;workshopGroup.add(cabGlow)
+  }
+  room.add(workshopGroup)
+
+  // Four browsable 12-bay wings cover all 37 armors cleanly (12 + 12 + 12 + 1).
   const wingTitles=[
-    'Wing I · Classic AEGIS (01–13)',
-    'Wing II · Tactical & Flight (14–26)',
-    'Wing III · Stark & Model 51 (27–38)'
+    'Wing I · Classic AEGIS (01–12)',
+    'Wing II · Tactical & Flight (13–24)',
+    'Wing III · Stark & Model 51 (25–36)',
+    'Wing IV · Endgame Kit (37)'
   ]
-  const bayCount=13
+  const bayCount=12
   const bays=[]
-  const bayGeo=new T.CylinderGeometry(1.06,1.16,.22,24)
-  const archGeo=new T.BoxGeometry(2.02,.18,1.74)
-  const backGeo=new T.BoxGeometry(1.88,3.6,.16)
-  const strutGeo=new T.BoxGeometry(.11,3.6,.11)
+  const bayBaseGeo=new T.CylinderGeometry(1.24,1.34,.12,8)
+  const bayGeo=new T.CylinderGeometry(1.06,1.16,.18,24)
+  const archGeo=new T.BoxGeometry(2.16,.22,1.86)
+  const canopyTrimGeo=new T.BoxGeometry(2.04,.045,.06)
+  const spotPodGeo=new T.CylinderGeometry(.09,.12,.14,12)
+  const backGeo=new T.BoxGeometry(1.94,3.68,.18)
+  const louverGeo=new T.BoxGeometry(1.66,.06,.08)
+  const pistonGeo=new T.CylinderGeometry(.045,.045,3.2,8)
+  const strutGeo=new T.BoxGeometry(.14,3.72,.16)
+  const clampGeo=new T.BoxGeometry(.09,.18,.14)
   const glassGeo=new T.PlaneGeometry(1.82,3.26)
   const plaqueGeo=new T.PlaneGeometry(1.48,.31)
+  const conduitGeo=new T.BoxGeometry(.12,.014,9.1)
 
   // Articulated fallback figure (with hip & shoulder joints so even headless Node tests without live hero animate limbs).
   function makeFallbackFigure(suitIdx){
@@ -826,32 +970,69 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     return {mesh,paint}
   }
 
+  const bayLiteGeo=new T.BoxGeometry(.055,3.34,.055)
+  const bayAccentGeo=new T.BoxGeometry(.035,1.15,.035)
   for(let i=0;i<bayCount;i++){
     const angle=-PI*.82+(i/(bayCount-1))*PI*1.64
     const x=sin(angle)*12.6,z=cos(angle)*12.6
+    // Radial floor power conduit linking central dais to this armor bay
+    const conduit=new T.Mesh(conduitGeo,softCyanMat)
+    conduit.position.set(sin(angle)*6.85,.012,cos(angle)*6.85)
+    conduit.rotation.y=angle
+    room.add(conduit)
+
     const bay=new T.Group()
     bay.position.set(x,0,z)
     bay.lookAt(0,0,0)
 
-    const plinth=new T.Mesh(bayGeo,steelMat);plinth.position.y=.11;bay.add(plinth)
-    const cap=new T.Mesh(archGeo,steelMat);cap.position.y=3.72;bay.add(cap)
-    const back=new T.Mesh(backGeo,steelMat);back.position.set(0,1.9,-.78);bay.add(back)
-    for(const s of [-1,1]){
-      const st=new T.Mesh(strutGeo,steelMat);st.position.set(s*.91,1.9,-.68);bay.add(st)
-      const lite=new T.Mesh(new T.BoxGeometry(.05,3.3,.05),trimMat);lite.position.set(s*.82,1.9,-.65);bay.add(lite)
+    // 2-tier beveled hydraulic lift plinth + recessed glow ring
+    const plinthBase=new T.Mesh(bayBaseGeo,darkSteelMat);plinthBase.position.y=.06;bay.add(plinthBase)
+    const plinth=new T.Mesh(bayGeo,steelMat);plinth.position.y=.18;bay.add(plinth)
+    const subRing=new T.Mesh(new T.TorusGeometry(1.18,.024,8,32),softCyanMat)
+    subRing.rotation.x=PI/2;subRing.position.y=.12;bay.add(subRing)
+
+    // Sculpted overhead gantry canopy with twin recessed spotlight pods
+    const cap=new T.Mesh(archGeo,steelMat);cap.position.y=3.78;bay.add(cap)
+    const capTrim=new T.Mesh(canopyTrimGeo,brushedMat);capTrim.position.set(0,3.68,.92);bay.add(capTrim)
+    const capGlow=new T.Mesh(new T.BoxGeometry(1.68,.035,.16),warmLightMat);capGlow.position.set(0,3.65,.34);bay.add(capGlow)
+    for(const sx of [-.54,.54]){
+      const pod=new T.Mesh(spotPodGeo,darkSteelMat);pod.position.set(sx,3.63,.46);pod.rotation.x=-.24;bay.add(pod)
+      const lens=new T.Mesh(new T.CylinderGeometry(.07,.07,.02,10),warmLightMat);lens.position.set(sx,3.56,.44);lens.rotation.x=-.24;bay.add(lens)
     }
-    const glass=new T.Mesh(glassGeo,glassMat);glass.position.set(0,1.9,.64);bay.add(glass)
-    const ring=new T.Mesh(new T.TorusGeometry(1.04,.032,8,32),trimMat)
-    ring.rotation.x=PI/2;ring.position.y=.23;bay.add(ring)
-    const baySpot=new T.PointLight(0x7be8ff,.85,5.5)
-    baySpot.position.set(0,3.2,.35);bay.add(baySpot)
+
+    // Mechanical Stark rear service bulkhead with calibration louvers & hydraulic pistons
+    const back=new T.Mesh(backGeo,darkSteelMat);back.position.set(0,1.92,-.82);bay.add(back)
+    for(let lv=0;lv<5;lv++){
+      const louver=new T.Mesh(louverGeo,brushedMat)
+      louver.position.set(0,.78+lv*.62,-.71)
+      louver.rotation.x=.22
+      bay.add(louver)
+    }
+    const rearCore=new T.Mesh(new T.CylinderGeometry(.22,.22,.04,16),softCyanMat)
+    rearCore.rotation.x=PI/2;rearCore.position.set(0,2.04,-.72);bay.add(rearCore)
+
+    for(const s of [-1,1]){
+      const st=new T.Mesh(strutGeo,steelMat);st.position.set(s*.96,1.92,-.68);bay.add(st)
+      const piston=new T.Mesh(pistonGeo,brushedMat);piston.position.set(s*.74,1.92,-.72);bay.add(piston)
+      const lite=new T.Mesh(bayLiteGeo,trimMat);lite.position.set(s*.84,1.92,-.64);bay.add(lite)
+      const goldAcc=new T.Mesh(bayAccentGeo,goldMat);goldAcc.position.set(s*1.03,1.92,-.62);bay.add(goldAcc)
+      // Side glass retainer clamps
+      for(const cy of [.75,2.95]){
+        const cl=new T.Mesh(clampGeo,brushedMat);cl.position.set(s*.91,cy,.64);bay.add(cl)
+      }
+    }
+    const glass=new T.Mesh(glassGeo,glassMat);glass.position.set(0,1.92,.64);bay.add(glass)
+    const ring=new T.Mesh(new T.TorusGeometry(1.06,.034,8,32),trimMat)
+    ring.rotation.x=PI/2;ring.position.y=.28;bay.add(ring)
+    const baySpot=new T.PointLight(0x88eeff,.95,5.8)
+    baySpot.position.set(0,3.28,.35);bay.add(baySpot)
 
     const plaque=makeBayPlaque()
-    plaque.mesh.position.set(0,3.46,.72)
+    plaque.mesh.position.set(0,3.5,.86)
     bay.add(plaque.mesh)
 
     const mount=new T.Group()
-    mount.position.y=.23
+    mount.position.y=.27
     bay.add(mount)
     room.add(bay)
     bays.push({slot:i,suitIdx:i,x,z,bay,mount,figure:null,ring,plaque})
@@ -880,6 +1061,60 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   let nearBay=null,nearConsole=false,toast='',toastTimer=0,outfitPreviewTimer=0
   let lastMouseX=null,lastMouseY=null,edgePanX=0
   let savedHeroParent=null,fallbackRig=null
+
+  // Pose & Studio Lighting Showcase Switch (Item 85)
+  const SHOWCASE_POSES=['Standard','Hero Landing','Flight Ready','Unibeam Aim']
+  const LIGHTING_MOODS=[
+    {name:'Stark Blue',key:0xe6f6ff,fill:0xffd7a8,rim:0x52dcff,bg:0x070d16},
+    {name:'Gold Atelier',key:0xffe4b8,fill:0xffa042,rim:0xffc85e,bg:0x120c06},
+    {name:'Crimson Tactical',key:0xffc6be,fill:0x6692ff,rim:0xff3b3b,bg:0x14070a},
+    {name:'Arctic Clean',key:0xffffff,fill:0xc8ecff,rim:0x96f0ff,bg:0x0b1520}
+  ]
+  let showcasePoseIdx=0,lightingMoodIdx=0
+  let compareEl=null
+
+  function cycleShowcasePose(){
+    showcasePoseIdx=(showcasePoseIdx+1)%SHOWCASE_POSES.length
+    sound?.click?.()
+    announce(`Hall Pose Showcase · ${SHOWCASE_POSES[showcasePoseIdx]}`,1.6)
+    return SHOWCASE_POSES[showcasePoseIdx]
+  }
+
+  function cycleLightingMood(){
+    lightingMoodIdx=(lightingMoodIdx+1)%LIGHTING_MOODS.length
+    const m=LIGHTING_MOODS[lightingMoodIdx]
+    key.color.setHex(m.key);fill.color.setHex(m.fill);rim.color.setHex(m.rim)
+    scene.background.setHex(m.bg);scene.fog.color.setHex(m.bg)
+    sound?.click?.()
+    announce(`Hall Studio Lighting · ${m.name}`,1.6)
+    return m.name
+  }
+
+  function updateComparisonCard(bay){
+    if(typeof document==='undefined')return
+    if(!compareEl){
+      compareEl=document.createElement('div')
+      compareEl.id='hallCompareCard'
+      compareEl.className='hall-compare-card'
+      compareEl.hidden=true
+      document.body.appendChild(compareEl)
+    }
+    if(!active||!bay||bay.suitIdx<0||bay.suitIdx===selectedSuit){
+      compareEl.hidden=true
+      return
+    }
+    const a=suits[selectedSuit]||suits[0]
+    const b=suits[bay.suitIdx]||suits[0]
+    const statRow=(label,va,vb)=>`<div class="hc-row"><span>${label}</span><b>${va}</b><i>vs</i><strong>${vb}</strong></div>`
+    compareEl.innerHTML=`
+      <div class="hc-head"><span>EQUIPPED: ${a.title}</span><span>BAY: ${b.title}</span></div>
+      ${statRow('SPEED',Math.round((a.speed||1)*100),Math.round((b.speed||1)*100))}
+      ${statRow('POWER',Math.round((a.damage||1)*100),Math.round((b.damage||1)*100))}
+      ${statRow('ARMOR',Math.round((a.armor||1)*100),Math.round((b.armor||1)*100))}
+      ${statRow('SPEC',a.spec||'STD',b.spec||'STD')}
+    `
+    compareEl.hidden=false
+  }
 
   function cachedFigure(suitIdx){
     if(!statueCache.has(suitIdx))statueCache.set(suitIdx,makeSuitFigure(suitIdx))
@@ -988,12 +1223,34 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     }
   }
 
+  let wardrobeOpen=false
+  function setWardrobeOpen(open){
+    wardrobeOpen=!!open
+    if(typeof document==='undefined')return wardrobeOpen
+    const list=document.getElementById('hallOutfits')
+    const toggle=document.getElementById('hallOutfitToggle')
+    if(list)list.hidden=!wardrobeOpen
+    if(toggle)toggle.setAttribute('aria-expanded',String(wardrobeOpen))
+    return wardrobeOpen
+  }
+  function toggleWardrobe(){
+    const next=setWardrobeOpen(!wardrobeOpen)
+    sound?.click?.()
+    return next
+  }
+  const onWardrobeToggleClick=()=>toggleWardrobe()
+  if(typeof document!=='undefined'){
+    document.getElementById('hallOutfitToggle')?.addEventListener('click',onWardrobeToggleClick)
+  }
+
   function syncOutfitTabs(){
     if(typeof document==='undefined')return
     const cur=tony.outfit.id
     for(const btn of document.querySelectorAll('[data-tony-outfit]')){
       btn.setAttribute('aria-pressed',String(btn.dataset.tonyOutfit===cur))
     }
+    const curEl=document.getElementById('hallOutfitCurrent')
+    if(curEl)curEl.textContent=tony.outfit.shortName||tony.outfit.name
   }
 
   function setOutfit(idOrIndex,{silent=false,preview=true,persist=true}={}){
@@ -1042,13 +1299,14 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       consoleUi.hidden=false
     }else if(nearBay&&nearBay.suitIdx>=0){
       const s=suits[nearBay.suitIdx]
-      prompt.textContent=`[E] Suit up in ${s.title} (${s.spec})  ·  ← / → Browse ${suits.length} armors  ·  [Tab] Switch Wing  ·  [C] Tony Outfit`+(wearingSuit?'  ·  [X] Step out':'')
+      prompt.textContent=`[E] Suit up in ${s.title} (${s.spec}) · [P] Pose · [L] Lights · [Tab] Wing · [C] Tony Outfit`+(wearingSuit?' · [X] Step out':'')
       consoleUi.hidden=true
     }else{
       prompt.textContent=(wearingSuit?`${suits[selectedSuit].title} active`:`Tony Stark (${tony.outfit.name})`)+
-        ' · Walk with WASD, Shift to sprint, move mouse to look · [C] Outfit · [Tab] Wing'+(wearingSuit?' · [X] Step out':'')
+        ' · WASD walk · [P] Pose Showcase · [L] Studio Lights · [C] Outfit · [Tab] Wing'+(wearingSuit?' · [X] Step out':'')
       consoleUi.hidden=true
     }
+    updateComparisonCard(nearBay)
     syncStatus()
   }
 
@@ -1067,6 +1325,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     tony.pose({phase:0,weight:0,run:0,time:hallTime,bodyYaw:PI})
     populateWing(Math.floor(selectedSuit/bayCount))
     syncOutfitTabs()
+    setWardrobeOpen(false)
     onEnter?.()
     if(typeof document!=='undefined')document.body.dataset.mode='hall'
     announce(`Welcome to the Hall of Armor · ${suits.length} bays online`,2.0)
@@ -1078,6 +1337,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     active=false
     keys.clear();lastMouseX=lastMouseY=null;edgePanX=0
     gantryRingA.visible=gantryRingB.visible=false
+    setWardrobeOpen(false)
+    if(compareEl)compareEl.hidden=true
     releaseLiveHero()
     if(typeof document!=='undefined'&&document.pointerLockElement)document.exitPointerLock()
     onExit?.()
@@ -1098,6 +1359,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     if(e.repeat)return
     if(k==='Escape'){exit();return}
     if(k==='Tab'){setWing(wing+1);return}
+    if(k==='KeyP'){cycleShowcasePose();return}
+    if(k==='KeyL'){cycleLightingMood();return}
     if(k==='KeyC'){if(e.ctrlKey)e.preventDefault();cycleOutfit(e.ctrlKey?-1:1);return}
     if((k==='KeyX'||e.key==='<'||(k==='IntlBackslash'&&!e.shiftKey&&e.key!=='>'))&&wearingSuit){stepOutOfArmor();return}
     if((k==='KeyE'||k==='Enter')&&nearBay&&nearBay.suitIdx>=0){
@@ -1173,6 +1436,11 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     hallTime+=dt
     holoGlobe.rotation.y+=dt*.65
     holoRing.rotation.z-=dt*.45
+    holoRingOuter.rotation.y+=dt*.36
+    holoRingOuter.rotation.z+=dt*.24
+    for(let i=0;i<holoBars.length;i++){
+      holoBars[i].position.y=2.04+sin(hallTime*2.2+i*1.57)*.14
+    }
     if(toastTimer>0){
       toastTimer=max(0,toastTimer-dt)
       if(toastTimer===0)syncStatus()
@@ -1291,7 +1559,12 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       if(b.figure){
         const hideInBay=wearingSuit&&b.suitIdx===selectedSuit
         b.figure.visible=!hideInBay
-        if(!hideInBay)b.figure.rotation.y=b.suitIdx===selectedSuit?sin(hallTime*1.5)*.18:0
+        if(!hideInBay){
+          const baseRot=b.suitIdx===selectedSuit?sin(hallTime*1.5)*.18:0
+          b.figure.rotation.y=baseRot+(showcasePoseIdx===3?.24:0)
+          b.figure.rotation.x=showcasePoseIdx===1?.22:showcasePoseIdx===2?-.14:0
+          b.figure.position.y=showcasePoseIdx===2?.24+sin(hallTime*2.4)*.06:showcasePoseIdx===1?-.16:0
+        }
       }
       if(d<bestD){bestD=d;nearBay=b}
     }
@@ -1311,6 +1584,9 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
   function dispose(){
     releaseLiveHero()
+    if(typeof document!=='undefined'){
+      document.getElementById('hallOutfitToggle')?.removeEventListener('click',onWardrobeToggleClick)
+    }
     if(typeof window!=='undefined'){
       window.removeEventListener('keydown',onKeyDown,true)
       window.removeEventListener('keyup',onKeyUp,true)
@@ -1321,15 +1597,19 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
   return {
     enter,exit,update,dispose,setWing,setOutfit,cycleOutfit,triggerSuitUp,stepOutOfArmor,
+    cycleShowcasePose,cycleLightingMood,setWardrobeOpen,toggleWardrobe,
     get active(){return active},
     get wing(){return wing},
     get selectedSuit(){return selectedSuit},
     get wearingSuit(){return wearingSuit},
     get outfit(){return tony.outfit},
+    get wardrobeOpen(){return wardrobeOpen},
     stats:()=>({
-      active,wing,selectedSuit,wearingSuit,walkPhase,walkWeight,
+      active,wing,selectedSuit,wearingSuit,walkPhase,walkWeight,wardrobeOpen,
       armorStride:wearingSuit&&hero?hero.stridePhase:walkPhase,
       tonyNpc:tony.fitted,yaw,pitch,outfit:tony.outfit.id,
+      poseShowcase:SHOWCASE_POSES[showcasePoseIdx],
+      lightingMood:LIGHTING_MOODS[lightingMoodIdx].name,
       bays:bays.filter(b=>b.bay.visible).map(b=>b.suitIdx)
     })
   }

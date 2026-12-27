@@ -1,11 +1,643 @@
 body:not([data-mode=home]) #invasion,body:not([data-mode=pause]) #meridian{display:none!important}
-#menu .actions #invasion i{color:#e5aeff;background:linear-gradient(130deg,#553969,#262037)}
-#menu .actions #invasion:is(:hover,:focus-visible){border-color:#e3a9ff}
-#menu .actions #meridian i{color:#8ce5ff}
-#menu .actions #grandPrix i{color:#ff7868;background:linear-gradient(130deg,#5e1d20,#261215)}
-#menu .actions #grandPrix:is(:hover,:focus-visible){border-color:#ff7868}
-#menu .intro .actions{--unit:clamp(38px,7.15vh,90px);gap:clamp(5px,.9vh,12px)}
-@media(max-height:530px){#menu .intro .actions{--unit:8.4vh}}
-@media(max-aspect-ratio:4/5){#menu .intro .actions{--unit:5.35vh;gap:.55vh}}
 body.encounter33 .vital{display:block}
 body.encounter33 #hints{display:none}
+
+/* =========================================================================
+   GLOBAL JETBRAINS MONO / SANS DEFAULT + PERSONA 5 GROUPED MAIN MENU & PAUSE
+   High-contrast Persona Crimson (#e60012), Ink Obsidian (#09090b),
+   Stark White (#ffffff), diagonal razor shards & comic drop shadows.
+   ========================================================================= */
+:root{
+  --font-ui:'JetBrains Mono',Type,system-ui,-apple-system,sans-serif;
+  --font-display:Display,'JetBrains Mono',system-ui,sans-serif;
+  --p5-red:#e60012;
+  --p5-red-deep:#b5000e;
+  --p5-ink:#09090b;
+  --p5-ink2:#141418;
+  --p5-white:#ffffff;
+  --p5-gold:#ffd426;
+  --p5-snap:cubic-bezier(.16,1,.3,1);
+}
+
+body,button,input,select,textarea,kbd,dialog{
+  font-family:var(--font-ui)!important;
+}
+h1,h2,#menu .actions button span,#menu .picker strong,#menu #gallery .button-label{
+  font-family:'JetBrains Mono',Display,system-ui,sans-serif!important;
+}
+
+/* Main Menu Backdrop — keeps 3D Hangar suit crystal clear on the right */
+#menu{
+  background:
+    linear-gradient(96deg,rgba(9,9,11,.94) 0%,rgba(9,9,11,.76) 24%,rgba(9,9,11,.14) 37%,transparent 52%),
+    linear-gradient(0deg,rgba(9,9,11,.88) 0%,rgba(9,9,11,.28) 12%,transparent 26%,transparent 86%,rgba(9,9,11,.68) 100%)!important;
+}
+#menu:before{display:none!important}
+body[data-mode=pause] #menu{
+  backdrop-filter:blur(7px);
+  background:
+    linear-gradient(104deg,rgba(9,9,11,.95) 0%,rgba(16,8,10,.88) 34%,rgba(9,9,11,.48) 72%,rgba(230,0,18,.18) 100%)!important;
+}
+body[data-mode=home].overview #menu{
+  background:linear-gradient(0deg,rgba(9,9,11,.94) 0%,transparent 22%,transparent 84%,rgba(9,9,11,.82) 100%)!important;
+}
+body[data-mode=home].overview .p5-stage{opacity:0;transition:opacity .2s}
+
+/* Angular Persona 5 Graphic Shards */
+.p5-stage{
+  position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0;
+}
+.p5-slash-red{
+  position:absolute;inset:0;
+  background:var(--p5-red);
+  clip-path:polygon(0 0,33.2vw 0,25.6vw 38vh,30.8vw 43.5vh,23.6vw 100%,0 100%);
+  opacity:.96;
+}
+.p5-slash-white{
+  position:absolute;inset:0;
+  background:var(--p5-white);
+  clip-path:polygon(0 0,32vw 0,24.4vw 38.4vh,29.5vw 43.8vh,22.4vw 100%,0 100%);
+}
+.p5-slash-ink{
+  position:absolute;inset:0;
+  background:
+    repeating-linear-gradient(-28deg,rgba(255,255,255,.035) 0 2px,transparent 2px 14px),
+    linear-gradient(162deg,#111116 0%,#08080a 56%,#170407 100%);
+  clip-path:polygon(0 0,31vw 0,23.6vw 38.7vh,28.5vw 44vh,21.5vw 100%,0 100%);
+}
+.p5-halftone{
+  position:absolute;left:0;top:0;width:30vw;height:36vh;
+  background-image:radial-gradient(rgba(230,0,18,.34) 1.5px,transparent 1.6px);
+  background-size:10px 10px;
+  mask-image:linear-gradient(135deg,rgba(0,0,0,.9),transparent 72%);
+}
+body[data-mode=home] #menu header .brand{opacity:0;pointer-events:none}
+body[data-mode=pause] #menu header .brand{
+  opacity:1;color:var(--p5-white);
+  background:var(--p5-ink);border:2px solid var(--p5-white);
+  padding:5px 14px;transform:skewX(-10deg);
+  box-shadow:5px 4px 0 var(--p5-red);
+}
+body[data-mode=pause] #menu header .brand svg{color:var(--p5-red)}
+
+/* Persona 5 Skewed Left Navigation Column */
+#menu .intro{top:46%;z-index:2}
+#menu .intro h1{
+  position:relative;
+  width:calc(var(--nav)*.88);
+  margin:0 0 2.6vh;
+  padding:9px 16px 11px 12px;
+  background:var(--p5-ink);
+  border:2.5px solid var(--p5-white);
+  border-left:8px solid var(--p5-red);
+  box-shadow:7px 6px 0 var(--p5-red),11px 10px 0 #000;
+  transform:rotate(-2.4deg) skewX(-8deg);
+  filter:none!important;
+}
+#menu .intro h1 .wordmark{
+  transform:skewX(5deg);
+  filter:drop-shadow(2px 2px 0 #000);
+}
+body[data-mode=pause] #menu .intro h2.paused{
+  display:inline-block;
+  margin:0 0 2.2vh;
+  padding:7px 26px 9px;
+  font-size:min(6.4vh,4.8vw);
+  line-height:1;
+  letter-spacing:.08em;
+  color:var(--p5-white);
+  background:var(--p5-red);
+  border:3px solid var(--p5-white);
+  box-shadow:8px 7px 0 #000;
+  transform:skewX(-10deg) rotate(-3deg);
+}
+
+/* =========================================================================
+   PERSONA 5 MODE GROUP TABS (Missions / Events / Locations)
+   Visible cleanly on Home mode; hidden in Pause & Hangar Overview.
+   ========================================================================= */
+body:not([data-mode=home]) .p5-group-tabs,
+body.overview .p5-group-tabs{
+  display:none!important;
+}
+.p5-group-tabs{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  width:var(--nav);
+  margin:0 0 1.6vh;
+  padding-left:3px;
+}
+.p5-group-tabs button{
+  position:relative;
+  height:clamp(34px,4.3vh,42px);
+  padding:0 6px;
+  border-radius:0!important;
+  background:var(--p5-ink)!important;
+  color:#d6dbe4!important;
+  border:2px solid rgba(255,255,255,.78)!important;
+  box-shadow:4px 3px 0 #000!important;
+  font-size:clamp(10px,.76vw,12.5px);
+  font-weight:800;
+  letter-spacing:.09em;
+  text-transform:uppercase;
+  transform:skewX(-12deg) rotate(-1deg);
+  transition:transform .14s var(--p5-snap),background-color .12s,color .12s,border-color .12s,box-shadow .14s!important;
+}
+.p5-group-tabs button:nth-child(2){transform:skewX(-12deg) rotate(.7deg)}
+.p5-group-tabs button:nth-child(3){transform:skewX(-12deg) rotate(-.6deg)}
+.p5-group-tabs button span{transform:skewX(9deg);white-space:nowrap}
+.p5-group-tabs button:is(:hover,:focus-visible){
+  background:#221216!important;
+  color:var(--p5-white)!important;
+  border-color:var(--p5-white)!important;
+  transform:translateY(-2px) skewX(-12deg) rotate(-1.2deg)!important;
+}
+.p5-group-tabs button[aria-selected=true]{
+  background:var(--p5-red)!important;
+  color:var(--p5-white)!important;
+  border:2.5px solid var(--p5-white)!important;
+  box-shadow:5px 4px 0 #000!important;
+  transform:translateY(-2px) scale(1.04) skewX(-12deg) rotate(-1.5deg)!important;
+  z-index:2;
+}
+
+/* Group filtering strictly on Home screen — Pause mode ignores data-menu-group */
+body[data-mode=home] #menu[data-menu-group="missions"] .actions button[data-group]:not([data-group="missions"]),
+body[data-mode=home] #menu[data-menu-group="events"] .actions button[data-group]:not([data-group="events"]),
+body[data-mode=home] #menu[data-menu-group="locations"] .actions button[data-group]:not([data-group="locations"]){
+  display:none!important;
+}
+
+/* Persona 5 Tab-Swap Directional Slash & Staggered Slide-In Animations */
+@keyframes p5TabPop{
+  0%{transform:translateY(2px) scale(.92) skewX(-16deg) rotate(-3deg)}
+  58%{transform:translateY(-4px) scale(1.09) skewX(-10deg) rotate(-1deg)}
+  100%{transform:translateY(-2px) scale(1.04) skewX(-12deg) rotate(-1.5deg)}
+}
+@keyframes p5CardInFwd{
+  0%{opacity:0;transform:translate3d(46px,-10px,0) scale(.94) skewX(-18deg) rotate(-3.5deg)}
+  68%{opacity:1;transform:translate3d(-5px,1px,0) scale(1.015) skewX(-10deg) rotate(var(--p5-rot,-1.1deg))}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(-11deg) rotate(var(--p5-rot,-1.1deg))}
+}
+@keyframes p5CardInBack{
+  0%{opacity:0;transform:translate3d(-46px,10px,0) scale(.94) skewX(-4deg) rotate(2.5deg)}
+  68%{opacity:1;transform:translate3d(5px,-1px,0) scale(1.015) skewX(-12deg) rotate(var(--p5-rot,-1.1deg))}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1) skewX(-11deg) rotate(var(--p5-rot,-1.1deg))}
+}
+@keyframes p5SlashSweep{
+  0%{opacity:.9;transform:translate3d(-110%,0,0) skewX(-24deg)}
+  100%{opacity:0;transform:translate3d(135%,0,0) skewX(-24deg)}
+}
+.p5-group-tabs button.p5-tab-pop{
+  animation:p5TabPop .24s var(--p5-snap) both;
+}
+#menu .intro .actions{position:relative}
+#menu .intro .actions.p5-tab-swap::before{
+  content:"";
+  position:absolute;
+  inset:-6px -14px;
+  pointer-events:none;
+  z-index:6;
+  background:linear-gradient(90deg,transparent 0%,rgba(230,0,18,.52) 45%,rgba(255,255,255,.72) 52%,transparent 100%);
+  animation:p5SlashSweep .32s var(--p5-snap) forwards;
+}
+#menu[data-tab-dir="forward"] .intro .actions.p5-tab-swap button[data-group]{
+  animation:p5CardInFwd .29s var(--p5-snap) calc(var(--p5-idx,0) * 38ms) both;
+}
+#menu[data-tab-dir="back"] .intro .actions.p5-tab-swap button[data-group]{
+  animation:p5CardInBack .29s var(--p5-snap) calc(var(--p5-idx,0) * 38ms) both;
+}
+
+/* Persona 5 Mode Action Bars — Generous Razor-Skewed Comic Strips */
+#menu .intro .actions{
+  --unit:clamp(46px,6.3vh,64px);
+  gap:clamp(8px,1.05vh,12px);
+  padding-left:4px;
+  min-height:clamp(132px,19vh,190px);
+  align-content:start;
+}
+body[data-mode=pause] #menu .intro .actions{
+  --unit:clamp(42px,5.5vh,56px);
+  gap:clamp(6px,.85vh,10px);
+  min-height:0;
+}
+#menu .actions button{
+  position:relative;
+  border-radius:0!important;
+  background:var(--p5-ink)!important;
+  color:var(--p5-white)!important;
+  border:2px solid var(--p5-white)!important;
+  box-shadow:6px 5px 0 #000!important;
+  transform:skewX(-11deg) rotate(var(--p5-rot,-1.1deg));
+  transition:transform .16s var(--p5-snap),background-color .12s,color .12s,border-color .12s,box-shadow .16s var(--p5-snap)!important;
+  overflow:visible!important;
+  letter-spacing:.04em;
+  font-size:clamp(14px,min(2.05vh,1.18vw),20px)!important;
+}
+#menu .actions button:nth-child(odd){--p5-rot:-1.3deg}
+#menu .actions button:nth-child(even){--p5-rot:.85deg}
+#menu .actions button:nth-child(3n){--p5-rot:-.55deg}
+#menu .actions button:before,#menu .actions button:after{display:none!important}
+#menu .actions button span,
+#menu .actions button small,
+#menu .actions button i,
+#menu .actions button>svg{
+  transform:skewX(8deg);
+}
+#menu .actions button span{
+  color:var(--p5-white);
+  font-weight:800;
+  text-shadow:2px 2px 0 #000;
+}
+#menu .actions button small{
+  color:#d8dce6!important;
+  font-size:clamp(9.5px,min(1.18vh,.72vw),11.5px)!important;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+}
+#menu .actions button i{
+  border-radius:0!important;
+  background:var(--p5-red)!important;
+  color:var(--p5-white)!important;
+  border:1.5px solid var(--p5-white)!important;
+  box-shadow:2px 2px 0 #000!important;
+}
+#menu .actions button>svg{
+  color:var(--p5-white)!important;
+}
+
+/* Primary Free Flight CTA — Bold Crimson Anchor */
+#menu .actions #start{
+  background:var(--p5-red)!important;
+  border:2.5px solid var(--p5-white)!important;
+  box-shadow:7px 6px 0 #000!important;
+  --p5-rot:-1.75deg;
+}
+#menu .actions #start small{color:#ffe6e8!important}
+#menu .actions #start i{
+  background:var(--p5-ink)!important;
+  color:var(--p5-white)!important;
+  border-color:var(--p5-white)!important;
+}
+
+/* Persona 5 Explosive Hover & Focus Pop */
+#menu .actions button:is(:hover,:focus-visible){
+  background:var(--p5-red)!important;
+  color:var(--p5-white)!important;
+  border-color:var(--p5-white)!important;
+  box-shadow:9px 7px 0 #000!important;
+  transform:translateX(14px) scale(1.03) skewX(-11deg) rotate(-1.8deg)!important;
+  z-index:4;
+}
+#menu .actions button:is(:hover,:focus-visible) small{color:#fff0f1!important}
+#menu .actions button:is(:hover,:focus-visible) i{
+  background:var(--p5-white)!important;
+  color:var(--p5-ink)!important;
+  border-color:var(--p5-ink)!important;
+}
+#menu .actions #start:is(:hover,:focus-visible){
+  background:var(--p5-white)!important;
+  color:var(--p5-ink)!important;
+  border-color:var(--p5-red)!important;
+  box-shadow:8px 6px 0 var(--p5-red),12px 10px 0 #000!important;
+}
+#menu .actions #start:is(:hover,:focus-visible) span{
+  color:var(--p5-ink)!important;
+  text-shadow:none!important;
+}
+#menu .actions #start:is(:hover,:focus-visible) small{color:#35353c!important}
+#menu .actions #start:is(:hover,:focus-visible) i{
+  background:var(--p5-red)!important;
+  color:var(--p5-white)!important;
+  border-color:var(--p5-ink)!important;
+}
+#menu .actions #start:is(:hover,:focus-visible)>svg{color:var(--p5-red)!important}
+#menu .actions button:active{
+  transform:translateX(8px) translateY(2px) scale(.985) skewX(-11deg)!important;
+}
+
+/* Standalone Hangar Option — Visually Distinct Section by Itself */
+#menu .intro #hangarSwitch{
+  margin-top:clamp(18px,2.8vh,30px);
+  padding-top:clamp(14px,2vh,20px);
+  border-top:2px solid rgba(255,255,255,.22);
+  position:relative;
+}
+body.overview #menu .intro #hangarSwitch{
+  margin-top:0;
+  padding-top:0;
+  border-top:0;
+}
+#menu #hangarSwitch #gallery{
+  height:clamp(46px,6.1vh,62px);
+  font-size:clamp(16px,2.1vh,24px)!important;
+  font-weight:800;
+  letter-spacing:.08em;
+}
+#menu #gallery .button-surface{
+  border-radius:0!important;
+  background:var(--p5-white)!important;
+  border:2.5px solid var(--p5-ink)!important;
+  box-shadow:6px 5px 0 var(--p5-red),10px 9px 0 #000!important;
+  transform:skewX(-10deg) rotate(.8deg);
+  transition:transform .16s var(--p5-snap),background-color .12s,box-shadow .16s var(--p5-snap)!important;
+}
+#menu #hangarSwitch[data-active="true"] #gallery .button-surface{
+  background:var(--p5-ink)!important;
+  border:2.5px solid var(--p5-white)!important;
+  box-shadow:6px 5px 0 var(--p5-red),10px 9px 0 #000!important;
+}
+#menu #hangarSwitch[data-active="true"] #gallery .button-label,
+#menu #hangarSwitch[data-active="true"] #gallery .button-icon{
+  color:var(--p5-white)!important;
+}
+#menu #gallery .button-icon{color:var(--p5-red)!important;transform:skewX(8deg)}
+#menu #gallery .button-label{color:var(--p5-ink)!important;font-weight:800;transform:skewX(8deg)}
+#menu #gallery kbd{
+  border-radius:0!important;
+  background:var(--p5-red)!important;
+  border:1.5px solid var(--p5-ink)!important;
+  color:var(--p5-white)!important;
+  box-shadow:2px 2px 0 #000!important;
+  font-weight:800;
+  transform:skewX(8deg);
+}
+#menu #gallery:is(:hover,:focus-visible) .button-surface{
+  background:var(--p5-red)!important;
+  border-color:var(--p5-white)!important;
+  box-shadow:8px 6px 0 #000!important;
+  transform:translateX(12px) skewX(-10deg) rotate(-1.2deg)!important;
+}
+#menu #gallery:is(:hover,:focus-visible) .button-icon,
+#menu #gallery:is(:hover,:focus-visible) .button-label{color:var(--p5-white)!important}
+#menu #gallery:is(:hover,:focus-visible) kbd{background:var(--p5-ink)!important;color:var(--p5-white)!important;border-color:var(--p5-white)!important}
+
+/* Top-Right Tools & Bottom Footer — Matching Persona 5 Ink/White/Crimson Strips */
+#menu .tools button,
+#menu .inspectTools button,
+#menu #help,
+#menu #full .button-surface{
+  border-radius:0!important;
+  background:var(--p5-ink)!important;
+  border:2px solid var(--p5-white)!important;
+  color:var(--p5-white)!important;
+  box-shadow:4px 4px 0 #000!important;
+  transform:skewX(-10deg);
+  transition:transform .14s var(--p5-snap),background-color .12s,color .12s,box-shadow .14s!important;
+}
+#menu .tools button>*,
+#menu .inspectTools button>*,
+#menu #help>*,
+#menu #full .button-surface>*{transform:skewX(8deg)}
+#menu .tools button svg,
+#menu .inspectTools button svg,
+#menu #help svg{color:var(--p5-white)!important}
+#menu .tools button:is(:hover,:focus-visible),
+#menu .inspectTools button:is(:hover,:focus-visible),
+#menu #help:is(:hover,:focus-visible),
+#menu #full:is(:hover,:focus-visible) .button-surface{
+  background:var(--p5-red)!important;
+  border-color:var(--p5-white)!important;
+  color:var(--p5-white)!important;
+  box-shadow:6px 5px 0 #000!important;
+  transform:translateY(-2px) skewX(-10deg)!important;
+}
+#menu #help{border-left:5px solid var(--p5-red)!important}
+#menu #help kbd{
+  border-radius:0!important;
+  background:var(--p5-red)!important;
+  border:1.5px solid var(--p5-white)!important;
+  color:var(--p5-white)!important;
+  box-shadow:2px 2px 0 #000!important;
+  font-weight:800;
+}
+#menu #help:is(:hover,:focus-visible) kbd{
+  background:var(--p5-ink)!important;
+  color:var(--p5-white)!important;
+}
+#menu #forgeBtn{border-left:4px solid var(--p5-red)!important}
+
+/* Hide armor name / picker on Main Menu so the 3D armor showcase stays clean; keep visible in Hangar overview */
+body[data-mode=home]:not(.overview) #menu .picker{
+  display:none!important;
+}
+#menu .picker #suitLabel{
+  display:inline-block;
+  padding:2px 11px;
+  background:var(--p5-red);
+  color:var(--p5-white)!important;
+  font-weight:800;
+  letter-spacing:.18em;
+  box-shadow:3px 2px 0 #000;
+}
+#menu .picker #suitLabel:before,#menu .picker #suitLabel:after{display:none!important}
+#menu .picker strong{
+  color:var(--p5-white);
+  text-shadow:3px 3px 0 var(--p5-red),5px 5px 0 #000;
+  letter-spacing:.05em;
+  margin:.55vh 0 .35vh;
+}
+#menu .picker #spec{
+  color:var(--p5-gold);
+  font-weight:700;
+  letter-spacing:.18em;
+}
+body.overview #menu .picker{
+  padding:8px 18px;
+  background:var(--p5-ink);
+  border:2px solid var(--p5-white);
+  box-shadow:6px 5px 0 var(--p5-red),10px 9px 0 #000;
+  transform:translateX(-50%) skewX(-8deg);
+  filter:none!important;
+}
+body.overview #menu .picker button{
+  border-radius:0!important;
+  background:var(--p5-red)!important;
+  border:2px solid var(--p5-white)!important;
+  color:var(--p5-white)!important;
+  box-shadow:3px 3px 0 #000!important;
+}
+body.overview #menu .picker button:hover{
+  background:var(--p5-white)!important;
+  color:var(--p5-ink)!important;
+}
+body.overview #menu #equipArmor{
+  border-radius:0!important;
+  background:var(--p5-red)!important;
+  color:var(--p5-white)!important;
+  border:2.5px solid var(--p5-white)!important;
+  box-shadow:6px 5px 0 #000!important;
+  transform:skewX(-10deg);
+}
+body.overview #menu #equipArmor kbd{
+  border-radius:0!important;
+  background:var(--p5-ink)!important;
+  color:var(--p5-white)!important;
+  border:1.5px solid var(--p5-white)!important;
+}
+.foot{bottom:2.8vh}
+
+@media(max-height:680px){
+  #menu .intro .actions{--unit:clamp(38px,5.6vh,50px);gap:6px}
+  #menu .intro h1{margin-bottom:1.5vh}
+}
+@media(max-aspect-ratio:4/5){
+  .p5-slash-red,.p5-slash-white,.p5-slash-ink,.p5-halftone{display:none}
+  #menu .intro .actions{--unit:5.4vh;gap:.6vh}
+}
+@media(prefers-reduced-motion:reduce){
+  #menu .actions button:is(:hover,:focus-visible){transform:skewX(-11deg) rotate(var(--p5-rot,-1.1deg))!important}
+  .p5-group-tabs button.p5-tab-pop,
+  #menu .intro .actions.p5-tab-swap::before,
+  #menu .intro .actions.p5-tab-swap button[data-group]{animation:none!important}
+}
+
+/* Compact Settings modal spacing so Benchmark & Profile Transfer are cleanly visible */
+#settings32 .s-body{max-height:64vh;overflow-y:auto;padding-bottom:6px}
+#settings32 .s-row{padding:7px 0}
+
+/* === Combat & Gameplay HUD Components (JetBrains Mono Sans Default) === */
+.f1-split-popup{
+  position:fixed;top:92px;left:50%;transform:translateX(-50%);z-index:68;
+  padding:7px 16px;border-radius:8px;
+  font-family:var(--font-ui);font-size:12px;font-weight:800;
+  font-variant-numeric:tabular-nums;letter-spacing:.1em;
+  background:rgba(8,14,26,.92);color:#fff;border:1px solid rgba(255,255,255,.22);
+  pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45);
+}
+.f1-split-popup[data-tone="purple"]{border-color:#c96eff;color:#ecc2ff;box-shadow:0 0 20px rgba(190,82,255,.35)}
+.f1-split-popup[data-tone="green"]{border-color:#42ff9c;color:#b8ffda;box-shadow:0 0 20px rgba(66,255,156,.3)}
+.f1-split-popup[data-tone="amber"]{border-color:#ffbf47;color:#ffe2a8}
+
+.hall-compare-card{
+  position:fixed;right:20px;bottom:84px;z-index:70;width:300px;
+  padding:12px 14px;border-radius:12px;
+  background:rgba(7,14,25,.92);border:1px solid rgba(92,236,255,.42);
+  color:#eef8ff;font-family:var(--font-ui);font-size:11px;
+  pointer-events:none;box-shadow:0 12px 32px rgba(0,0,0,.5);
+}
+.hall-compare-card .hc-head{
+  display:flex;justify-content:space-between;gap:8px;padding-bottom:7px;margin-bottom:7px;
+  border-bottom:1px solid rgba(92,236,255,.22);color:#5cecff;font-weight:800;font-size:10px;
+}
+.hall-compare-card .hc-row{
+  display:grid;grid-template-columns:64px 1fr 22px 1fr;align-items:center;padding:3px 0;
+  font-variant-numeric:tabular-nums;
+}
+.hall-compare-card .hc-row b{text-align:right;color:#b8d7f0}
+.hall-compare-card .hc-row i{text-align:center;opacity:.45;font-style:normal}
+.hall-compare-card .hc-row strong{color:#ffcf54}
+
+.dummy-dps-hud{
+  position:fixed;top:88px;right:22px;z-index:66;
+  padding:8px 14px;border-radius:10px;
+  background:rgba(7,15,28,.9);border:1px solid rgba(92,236,255,.45);
+  color:#e8f8ff;font-family:var(--font-ui);font-variant-numeric:tabular-nums;
+  pointer-events:none;text-align:right;
+}
+.dummy-dps-hud span{display:block;font-size:9px;letter-spacing:.14em;color:#5cecff}
+.dummy-dps-hud strong{font-size:14px;color:#fff}
+
+/* Visor Scanline Boot, Heavy Damage Glitch & Red Directional Threat Arcs */
+.visor-threats{position:fixed;inset:0;pointer-events:none}
+.visor-threat-arc{
+  position:fixed;left:50%;top:50%;width:210px;height:210px;border-radius:50%;
+  border:3px solid transparent;border-top-color:#ff3545;
+  filter:drop-shadow(0 0 8px rgba(255,53,69,.85));
+  pointer-events:none;opacity:.88;
+}
+.visor-boot-scan{
+  position:fixed;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 0%,rgba(92,236,255,.45) 50%,transparent 100%);
+  background-size:100% 18%;background-repeat:no-repeat;
+}
+.visor-boot-scan.active{animation:visorScanSweep .42s linear forwards}
+@keyframes visorScanSweep{from{background-position:0 -20%;opacity:1}to{background-position:0 120%;opacity:0}}
+.visor-glitch{
+  position:fixed;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(255,40,60,.16) 0 2px,rgba(70,220,255,.12) 2px 4px);
+  mix-blend-mode:screen;animation:visorGlitchPulse .14s steps(2) infinite;
+}
+@keyframes visorGlitchPulse{0%{transform:translateX(-3px)}50%{transform:translateX(3px)}100%{transform:translateX(0)}}
+
+/* Suit Forge — Gameplay Circuit Matrix & Loadouts (Persona 5 Crimson/Ink Styling) */
+#suitForge{
+  border-radius:0!important;
+  border:2.5px solid var(--p5-white)!important;
+  border-top:6px solid var(--p5-red)!important;
+  background:#0a0a0df8!important;
+  box-shadow:10px 10px 0 #000!important;
+  font-family:var(--font-ui)!important;
+}
+.forge-top h2{color:var(--p5-white)!important;text-shadow:2px 2px 0 var(--p5-red)}
+.forge-loadouts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.forge-slot-btn{
+  padding:6px 12px;border-radius:0;border:2px solid rgba(255,255,255,.35);
+  background:#141418;color:#fff;font-size:11px;font-weight:800;cursor:pointer;
+  transform:skewX(-8deg);
+}
+.forge-slot-btn.active{border-color:#fff;background:var(--p5-red);color:#fff;box-shadow:3px 3px 0 #000}
+.forge-grid-wrap{position:relative}
+.forge-conduits{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.forge-conduits line{stroke:#ff3545;stroke-width:2.5;stroke-dasharray:8 6;animation:conduitFlow 1.2s linear infinite}
+.forge-conduits line.overclock{stroke:#ffd426}
+@keyframes conduitFlow{to{stroke-dashoffset:-28}}
+
+/* Settings Benchmark & Profile Transfer Row */
+.s-util-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.s-util-row button{
+  flex:1;min-width:130px;padding:8px 10px;border-radius:8px;
+  border:1px solid rgba(92,236,255,.35);background:rgba(92,236,255,.12);
+  color:#e8f8ff;font-size:12px;font-weight:700;cursor:pointer;
+}
+.s-util-row button:hover{background:rgba(92,236,255,.24)}
+
+/* Invasion Mode Loading Indicator (JetBrains Mono + Persona 5 ink/crimson/white) */
+#invasionLoader{
+  position:fixed;inset:0;z-index:90;
+  display:grid;place-items:center;
+  background:rgba(9,9,11,.82);
+  pointer-events:auto;
+}
+#invasionLoader[hidden]{display:none!important}
+.inv-load-card{
+  display:flex;align-items:center;gap:20px;
+  padding:22px 30px;
+  background:var(--p5-ink);
+  border:2.5px solid var(--p5-white);
+  border-left:8px solid var(--p5-red);
+  box-shadow:9px 8px 0 var(--p5-red),14px 13px 0 #000;
+  transform:skewX(-10deg) rotate(-1deg);
+  font-family:var(--font-ui);
+}
+.inv-load-card>*{transform:skewX(8deg)}
+.inv-spinner{
+  position:relative;width:46px;height:46px;flex-shrink:0;
+  border:3.5px solid rgba(255,255,255,.18);
+  border-top-color:var(--p5-red);
+  border-right-color:var(--p5-white);
+  border-radius:50%;
+  animation:invSpin .72s linear infinite;
+}
+.inv-spinner span{
+  position:absolute;inset:8px;
+  border:2.5px solid rgba(255,255,255,.12);
+  border-bottom-color:var(--p5-gold);
+  border-radius:50%;
+  animation:invSpinRev .54s linear infinite;
+}
+.inv-load-copy{display:flex;flex-direction:column;gap:4px}
+.inv-load-copy strong{
+  font-size:18px;font-weight:800;letter-spacing:.12em;
+  color:var(--p5-white);text-shadow:2px 2px 0 var(--p5-red);
+}
+.inv-load-copy small{
+  font-size:12px;font-weight:600;letter-spacing:.06em;
+  color:#d8dce6;text-transform:uppercase;
+}
+@keyframes invSpin{to{transform:rotate(360deg)}}
+@keyframes invSpinRev{to{transform:rotate(-360deg)}}
+@media(prefers-reduced-motion:reduce){
+  .inv-spinner,.inv-spinner span{animation-duration:2.2s}
+}

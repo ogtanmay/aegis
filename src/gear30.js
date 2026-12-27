@@ -23,7 +23,7 @@ function bracer(m,side,k,state){
 }
 
 function mark50Modules({limbs,spine},modules,label='Mark 50',comic=false,finish=null,style=null){
-  const resolvedStyle=style||(label==='Mark 42'?'modular42':label==='Mark 85'?'endgame':comic?'comic':'fluid')
+  const resolvedStyle=style||(label==='Mark 85'?'endgame':comic?'comic':'fluid')
   buildNanotechSuite({limbs,spine},modules,label,finish,resolvedStyle)
 }
 
@@ -53,11 +53,11 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
   for(const s of [-1,1]){
     const limb=limbs[+(s>0)]
     const shoulder=attach('shell',limb.arm,s,.03,.008,0)
-    shoulder.scale.multiplyScalar(id===25?.74:id===32?1.46:id===35?1.18:1.04)
-    if(id===27||id===28||id===30||id===33||id===34||id===36||id===37)shoulder.visible=false // streamlined silhouettes
+    shoulder.scale.multiplyScalar(id===25?.74:1.04)
+    if(id>=27)shoulder.visible=false // keep clean streamlined silhouettes on all added armors
     const cuff=attach('bracer',limb.elbow,s,.083,-.163,0,id===26?bracer:undefined)
-    cuff.scale.multiplyScalar(id===25?.68:id===32?1.42:1)
-    if(id===27||id===28||id===30||id===33||id===34||id===36||id===37)cuff.visible=false
+    cuff.scale.multiplyScalar(id===25?.68:1)
+    if(id>=27)cuff.visible=false
     if(id===25){
       const pivot=attach('spar',spine,s,.098,.384,.183,(m,side,k,state)=>{
         const lift=state.statue?.16:state.showcase?.32:Math.min(1,k.glide*2.35)
@@ -130,14 +130,6 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
   if(id===27)mark50Modules({limbs,spine},modules,'Mark 50',false,finish||rgb)
   if(id===28||id===30){
     mark50Modules({limbs,spine},modules,id===30?'Mark 85':'Bleeding Edge',id===28,finish||rgb)
-    // A slim dorsal nanotech keel gives the comic & Endgame suits a distinct silhouette.
-    const keelGeo=new T.BoxGeometry(.105,.58,.075)
-    const colors=[]
-    for(let i=0;i<keelGeo.attributes.position.count;i++)rgb[2].toArray(colors,i*3)
-    keelGeo.setAttribute('color',new T.Float32BufferAttribute(colors,3));keelGeo.computeBoundingSphere()
-    const keel=new T.Mesh(keelGeo,mat);keel.name=(id===30?'Mark 85':'Bleeding Edge')+' dorsal keel'
-    keel.position.set(0,id===30?.39:.35,.145);keel.scale.set(id===30?1.16:1,id===30?1.12:1,id===30?1.08:1);keel.castShadow=true
-    modules.push({mesh:keel,parent:spine,s:1,driver(_mesh,_side,k){keel.rotation.x=-.08-.12*(k.boost||0)}})
     if(id===30){
       const pal85=createSuitWeaponPalette(finish||rgb,'endgame')
       const array=new T.Group();array.name='Mark 85 lightning refocuser'
@@ -186,53 +178,6 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
     }
   }
   if(id===32){
-    // Hulkbuster (Mark 44): dome cowl, hydraulic chest yoke, piston gauntlets, and heavy twin thrusters.
-    const crimson=new T.MeshStandardMaterial({color:0x8f141e,metalness:.84,roughness:.24})
-    const gold=new T.MeshStandardMaterial({color:0xe2b14c,metalness:.9,roughness:.2})
-    const dark=new T.MeshStandardMaterial({color:0x23252c,metalness:.76,roughness:.32})
-    const core=new T.MeshStandardMaterial({color:0x8cf2ff,emissive:0x1ea8d8,emissiveIntensity:2.2,metalness:.25,roughness:.18})
-    const yoke=new T.Group();yoke.name='Hulkbuster exo-yoke'
-    const cowl=new T.Mesh(new T.CylinderGeometry(.22,.28,.16,16,1,false,0,Math.PI),crimson)
-    cowl.rotation.y=Math.PI/2;cowl.position.set(0,.53,.03);cowl.castShadow=true;yoke.add(cowl)
-    const collar=new T.Mesh(new T.TorusGeometry(.23,.034,8,20,Math.PI*1.25),gold)
-    collar.rotation.set(Math.PI/2,0,-Math.PI*.125);collar.position.set(0,.47,-.01);yoke.add(collar)
-    const chestPlate=new T.Mesh(new T.BoxGeometry(.44,.22,.11),crimson)
-    chestPlate.position.set(0,.37,-.155);chestPlate.castShadow=true;yoke.add(chestPlate)
-    const chestArc=new T.Mesh(new T.CylinderGeometry(.068,.068,.03,16),core)
-    chestArc.rotation.x=Math.PI/2;chestArc.position.set(0,.38,-.205);yoke.add(chestArc)
-    for(const side of [-1,1]){
-      const booster=new T.Mesh(new T.CylinderGeometry(.095,.12,.48,12),crimson)
-      booster.position.set(side*.17,.35,.185);booster.rotation.set(-.18,0,-side*.1);booster.castShadow=true;yoke.add(booster)
-      const cap=new T.Mesh(new T.CylinderGeometry(.098,.088,.08,12),gold)
-      cap.position.set(side*.17,.58,.15);cap.rotation.set(-.18,0,-side*.1);yoke.add(cap)
-      const vent=new T.Mesh(new T.TorusGeometry(.082,.016,7,14),core)
-      vent.rotation.x=Math.PI/2;vent.position.set(side*.17,.12,.22);yoke.add(vent)
-    }
-    modules.push({mesh:yoke,parent:spine,s:1,driver(_mesh,_side,k){yoke.position.y=.008*(k.hit||0)}})
-    for(const limb of limbs){
-      const side=limb.s
-      const gauntlet=new T.Group();gauntlet.name='Hulkbuster power gauntlet '+side
-      const fistShell=new T.Mesh(new T.BoxGeometry(.22,.32,.23),crimson)
-      fistShell.position.set(side*.035,-.14,-.01);fistShell.castShadow=true;gauntlet.add(fistShell)
-      const cuffBand=new T.Mesh(new T.BoxGeometry(.24,.085,.25),gold)
-      cuffBand.position.set(side*.035,-.01,-.01);gauntlet.add(cuffBand)
-      const piston=new T.Mesh(new T.CylinderGeometry(.024,.024,.28,8),dark)
-      piston.position.set(side*.13,-.11,.04);gauntlet.add(piston)
-      const emitter=new T.Mesh(new T.CircleGeometry(.042,12),core)
-      emitter.rotation.y=side*Math.PI/2;emitter.position.set(side*.148,-.16,-.01);gauntlet.add(emitter)
-      modules.push({mesh:gauntlet,parent:limb.elbow,s:side,driver(_mesh,_side,k,state){
-        const slam=state.action==='shock'||state.action==='slam'?1:0
-        piston.position.y=-.11+.035*(k.hit||slam)
-      }})
-      const greave=new T.Group();greave.name='Hulkbuster heavy greave '+side
-      const shinPlate=new T.Mesh(new T.BoxGeometry(.2,.36,.22),crimson)
-      shinPlate.position.set(side*.015,-.21,-.01);shinPlate.castShadow=true;greave.add(shinPlate)
-      const kneeCap=new T.Mesh(new T.BoxGeometry(.21,.1,.24),gold)
-      kneeCap.position.set(side*.015,-.06,-.02);greave.add(kneeCap)
-      modules.push({mesh:greave,parent:limb.knee,s:side,driver(){}})
-    }
-  }
-  if(id===33){
     // Rescue (Mark 49): sculpted sapphire/champagne airfoil wing-drones that orbit when active.
     const pal49=createSuitWeaponPalette(finish||rgb,'rescue')
     const array=new T.Group();array.name='Rescue drone array'
@@ -283,7 +228,7 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
       }
     }})
   }
-  if(id===34){
+  if(id===33){
     // Stealth (Mark 15 Sneaky): angular low-observable radar-deflecting chines & forearm stealth blades.
     const camoU={value:0}
     const cloakMat=m=>{
@@ -323,19 +268,9 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
     })
     attachSuitNanoshield(limbs,modules,'Stealth',finish||rgb,'stealth',cloakMat)
   }
-  if(id===35){
-    // Silver Centurion (Mark 33): terraced brushed-silver pauldrons, sculpted energizer blades, and armored shoulder gatling.
+  if(id===34){
+    // Silver Centurion (Mark 33): sculpted wrist energizer blades and dorsal gatling (clean shoulders, no boxy pauldrons).
     const pal33=createSuitWeaponPalette(finish||rgb,'centurion')
-    for(const limb of limbs){
-      const side=limb.s
-      const pauldron=new T.Group();pauldron.name='Silver Centurion pauldron '+side
-      for(let tier=0;tier<3;tier++){
-        const plate=new T.Mesh(new T.BoxGeometry(.18-.02*tier,.075,.24-.02*tier),tier===1?pal33.shell:pal33.edge)
-        plate.position.set(side*(.07+tier*.015),.05-tier*.055,0)
-        plate.rotation.z=-side*(.18+tier*.08);plate.castShadow=true;pauldron.add(plate)
-      }
-      modules.push({mesh:pauldron,parent:limb.arm,s:side,driver(){}})
-    }
     buildSpecialtyWristBlades({
       limbs,modules,label:'Silver Centurion energizer blade',
       finish:finish||rgb,style:'centurion'
@@ -373,7 +308,7 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
       if(live>.05)rotor.rotation.z=k.t*54*live
     }})
   }
-  if(id===36){
+  if(id===35){
     // Marvel Rivals Iron Man (Chronovium Duelist): clean, sleek base armor with a flush
     // beveled diamond Chronovium Arc Reactor inlay. External nanotech overdrive X-wings,
     // forearm Nano-Pulse accelerators, and micro-missile pods remain completely retracted
@@ -565,50 +500,12 @@ export function rig30(id,{spine,limbs},{modules,mat,rgb,finish,title}){
       limbs,modules,label:'Model 51 chronovium blade',finish:finish||rgb,style:'chronovium'
     })
   }
-  if(id===37){
-    // Iron Man 3 Mark 42 ("Prodigal Son"): iconic champagne-gold dominant prehensile
-    // modular armor with hot-rod crimson trim, flush circular/hex chest reactor bezel,
-    // articulated dorsal prehensile flight flaps, and gold/crimson modular nanotech weapons.
-    const pal42=createSuitWeaponPalette(finish||rgb,'modular42')
-    mark50Modules({limbs,spine},modules,'Mark 42',false,finish||rgb,'modular42')
-
-    // Flush circular beveled Mark 42 chest Arc Reactor collar
-    const reactor=new T.Group();reactor.name='Mark 42 chest reactor'
-    const outerRing=new T.Mesh(new T.TorusGeometry(.058,.012,8,24),pal42.accent)
-    outerRing.position.set(0,.388,-.198);reactor.add(outerRing)
-    const innerRing=new T.Mesh(new T.TorusGeometry(.042,.007,6,18),pal42.shell)
-    innerRing.position.set(0,.388,-.201);reactor.add(innerRing)
-    const coreDisk=new T.Mesh(new T.CylinderGeometry(.034,.034,.012,18),pal42.hot)
-    coreDisk.rotation.x=Math.PI/2;coreDisk.position.set(0,.388,-.201);reactor.add(coreDisk)
-    modules.push({mesh:reactor,parent:spine,s:1,driver(_mesh,_side,k){
-      pal42.hot.emissiveIntensity=2.4+.3*Math.sin(k.t*6)
-    }})
-
-    // Articulated champagne-gold & crimson dorsal prehensile flight flaps
-    for(const side of [-1,1]){
-      const flapGroup=new T.Group();flapGroup.name='Mark 42 dorsal flap '+side
-      flapGroup.position.set(side*.095,.41,.132)
-      const fShape=new T.Shape()
-      fShape.moveTo(0,.10);fShape.lineTo(side*.13,.07);fShape.lineTo(side*.19,-.16)
-      fShape.lineTo(side*.09,-.23);fShape.lineTo(0,-.14);fShape.closePath()
-      const mainFlap=new T.Mesh(
-        new T.ExtrudeGeometry(fShape,{depth:.020,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.005,bevelThickness:.004}),
-        pal42.shell
-      )
-      mainFlap.castShadow=true;flapGroup.add(mainFlap)
-      const crimsonStripe=new T.Mesh(new T.BoxGeometry(.032,.21,.026),pal42.accent)
-      crimsonStripe.position.set(side*.075,-.03,.008);crimsonStripe.rotation.z=-side*.22;flapGroup.add(crimsonStripe)
-      const servoBar=new T.Mesh(new T.BoxGeometry(.016,.14,.016),pal42.glow)
-      servoBar.position.set(side*.115,-.05,.012);servoBar.rotation.z=-side*.22;flapGroup.add(servoBar)
-      modules.push({mesh:flapGroup,parent:spine,s:side,driver(mesh,s,k,state){
-        const active=state.showcase||state.statue?.12:Math.min(1,(k.glide||0)*1.4+(k.brake||0)*1.3+(k.boost||0)*.8)
-        mesh.rotation.set(.12+.28*active,s*(-.10-.32*active),s*(-.08-.14*active))
-      }})
-    }
-  }
+  // Mark 86 (id === 36) uses the dedicated high-detail Marvel Rivals Endgame GLB
+  // with built-in Floating Guns, Energy Beam Emitter, and Overdrive Gauntlets — skip
+  // extra procedural chassis plates and keep only the deployable forearm Nano Shield.
   // Attach suit-matched deployable forearm Nano Shield to every suit that doesn't
   // already mount mark50Modules (which builds its own forearm nanoshield) or Stealth (attached above).
-  if(id!==27&&id!==28&&id!==30&&id!==34&&id!==37){
+  if(id!==27&&id!==28&&id!==30&&id!==33){
     attachSuitNanoshield(limbs,modules,title||('Suit '+id),finish||rgb,suitWeaponStyle(id))
   }
   return modules

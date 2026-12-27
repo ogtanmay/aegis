@@ -40,12 +40,11 @@ const suits=[
   voice(1.05, 'blade',27,.94,1.02,1.46,.82,.058), // Mark 47
   voice(1.19, 'arc',  23,.91,1.11,1.66,.98,.096), // Mark 85
   voice(1.44, 'glass',18,.72,1.28,1.78,1.45,.134), // Starboost
-  voice(.58,  'iron', 52,1.38,.74,1.11,.26,-.128), // Hulkbuster
   voice(1.27, 'glass',25,.78,1.09,1.72,.88,.084), // Rescue
   voice(1.09, 'blade',21,.64,.48,1.38,.37,.024), // Stealth
   voice(.91,  'iron', 31,1.14,.96,1.39,.74,-.044), // Silver Centurion
   voice(1.24, 'arc',  20,.88,1.18,1.71,1.18,.118), // Model 51
-  voice(1.14, 'arc',  25,.92,1.07,1.56,.89, .082)  // Mark 42
+  voice(1.22, 'arc',  19,.90,1.18, 1.74,1.16,.114)  // Mark 86 (Marvel Rivals Endgame)
 ]
 
 export function audio(){
@@ -314,23 +313,41 @@ export function audio(){
   function latch(n){
     if(!ctx||!enabled||!mix.ui)return
     const t=ctx.currentTime
-    const x=n>6?0:(n%2?-.4:.4)
-    cue(t,n===0?'servo':n===9?'lock':'catch',n===0?.22:.18,.91+.041*n,x,n===0?.46:.19,0,ui)
-    if(n===0||n===9){
-      if(n){
-        plate(t,-.12,.8,1.18,ui)
-        strike(t+.016,'sine',158,[.11,63,.29,39],.27,.004,.33,0,.7,ui)
-      }else strike(t,'bandpass',411,[.101,1509,.296,448],.58,.021,.39,[-.6,.6,.11],1.29,ui)
-      strike(t,'sine',n?655:318,[.14,n?1180:172,.38,n?1460:103],.038,.039,.41,.13,.8,ui)
-      strike(t,'bandpass',n?1410:3200,[.28,n?3780:848],.24,.076,.32,-.17,1.3,ui)
+    const m=((n%10)+10)%10
+    const x=m>6?0:(m%2?-.42:.42)
+    // 8 distinct mechanical suit-up module foley profiles (boot, greave, thigh, torso, gauntlet, shoulder, dorsal, faceplate)
+    cue(t,m===0?'servo':m===9?'lock':'catch',m===0?.24:.20,.88+.045*m,x,m===0?.48:.20,0,ui)
+    if(m===0||m===9){
+      if(m===9){
+        // Faceplate magnetic vacuum seal + high harmonic lock chime
+        plate(t,-.08,.92,1.24,ui)
+        strike(t+.014,'sine',168,[.09,68,.26,42],.30,.003,.32,0,.7,ui)
+        strike(t+.032,'highpass',4200,[.05,1900],.12,.002,.08,0,1.2,ui)
+      }else{
+        // Boot magnetic clamp + hydraulic pressurization hiss
+        strike(t,'bandpass',420,[.095,1580,.28,460],.62,.018,.38,[-.6,.6,.11],1.32,ui)
+        plate(t+.025,.2,.68,.84,ui)
+      }
+      strike(t,'sine',m?680:312,[.13,m?1240:168,.36,m?1520:98],.042,.034,.40,.12,.8,ui)
+      strike(t,'bandpass',m?1480:3350,[.26,m?3920:880],.26,.068,.31,-.16,1.3,ui)
       return
     }
-    const hz=[0,125,179,156,253,118,180,126,262][n]
-    strike(t,'bandpass',1120+hz,[.071,384],.27,.002,.091,x,.92,ui)
-    strike(t,'sine',hz*1.63,[.027,hz*.62],.154,.002,.114,x,.68,ui)
-    strike(t+.022,'highpass',3070,[.046,5700],.075,.001,.052,-x,.76,ui)
-    plate(t+.018,x,.46,hz/199,ui)
-    if(n===7)strike(t,'sine',148,[.15,536,.31,818],.043,.11,.364,0,.7,ui)
+    const profiles=[
+      [125,1180,3100,.82], // 1: Left greave hydraulic snap
+      [182,1420,3850,.96], // 2: Right greave pneumatic hiss
+      [154,1260,3400,.90], // 3: Thigh servo clamp
+      [258,1760,4600,1.12],// 4: Left gauntlet micro-servo
+      [118,1080,2950,.78], // 5: Chest plate heavy mag-lock
+      [194,1540,4150,1.04],// 6: Right gauntlet repulsor click
+      [136,1320,3650,.92], // 7: Shoulder pauldron bolt
+      [274,1920,5100,1.18] // 8: Dorsal flap ratchet
+    ]
+    const [hz,bp,hp,ringRate]=profiles[(m-1)%profiles.length]
+    strike(t,'bandpass',bp,[.068,390],.29,.002,.088,x,.96,ui)
+    strike(t,'sine',hz*1.68,[.026,hz*.60],.168,.002,.112,x,.68,ui)
+    strike(t+.019,'highpass',hp,[.044,hp*1.45],.09,.001,.056,-x,.82,ui)
+    plate(t+.016,x,.52,ringRate,ui)
+    if(m===7)strike(t,'sine',152,[.14,560,.30,860],.046,.10,.35,0,.7,ui)
   }
   function fireJet(t,full){
     const k=Math.sqrt(tone.pitch)

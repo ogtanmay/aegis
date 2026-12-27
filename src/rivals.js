@@ -99,9 +99,41 @@ function makeChronoviumBoltMaterial(hex,coreMix=.55){
   })
 }
 
+const _segAP=new V(),_segAB=new V(),_segClosest=new V()
+export function findSegmentHostileHit(start,end,foes=[],pad=.45){
+  if(!foes?.length)return null
+  _segAB.subVectors(end,start)
+  const abLenSq=_segAB.lengthSq()
+  let best=null,bestT=Infinity
+  for(let i=0;i<foes.length;i++){
+    const f=foes[i]
+    const raw=f?.pos
+    if(!raw)continue
+    const fx=Array.isArray(raw)?raw[0]:raw.x
+    const fy=(Array.isArray(raw)?raw[1]:raw.y)+(f.isBoss?2.2:1.05)
+    const fz=Array.isArray(raw)?raw[2]:raw.z
+    const r=Math.max(1.15,Number.isFinite(f.radius)?f.radius:1.25)+pad
+    _segAP.set(fx-start.x,fy-start.y,fz-start.z)
+    const t=abLenSq>1e-8?clamp(_segAP.dot(_segAB)/abLenSq,0,1):0
+    _segClosest.copy(start).addScaledVector(_segAB,t)
+    const dx=_segClosest.x-fx,dy=_segClosest.y-fy,dz=_segClosest.z-fz
+    if(dx*dx+dy*dy+dz*dz<=r*r&&t<bestT){
+      bestT=t
+      best={
+        point:_segClosest.clone(),
+        normal:abLenSq>1e-8?_segAB.clone().normalize().negate():new V(0,1,0),
+        distance:Math.sqrt(abLenSq)*t,
+        enemy:true,
+        target:f
+      }
+    }
+  }
+  return best
+}
+
 export function createRivalsSystem({
   scene,hero,trace,fx,sound,notify,voice,missiles,
-  damageArea,getHostiles,onShake
+  damageArea,damageBuilding,getHostiles,onShake
 }){
   let ammo=100,reloadIdle=0,reloading=0
   let shotStep=0,shotCD=0,pulsePose=0
@@ -484,11 +516,14 @@ export function createRivalsSystem({
       if(unibeamTick<=0){
         unibeamTick=.075
         const dps=od?192:140
-        const dealt=damageArea(endPt,od?3.1:2.2,dps*.075,beamDir,'beam',true)
+        const dealt=damageArea(endPt,od?3.1:2.2,dps*.075,beamDir,'beam',false)
         const midPt=origin.clone().addScaledVector(beamDir,len*.55)
         const dealtMid=damageArea(midPt,od?2.4:1.7,dps*.055,beamDir,'beam',false)
         if(dealt+dealtMid>0)addUltCharge(1.6)
         if(hit){
+          if(!hit.enemy){
+            damageBuilding?.(endPt,od?6.2:4.6,beamDir,hit)
+          }
           fx?.hit?.(endPt,hit.normal??new V(0,1,0),od?.48:.34,true)
           fx?.flash?.(endPt,beamHex,od?1.5:1.1,.06)
         }
@@ -500,18 +535,22 @@ export function createRivalsSystem({
     }
 
     // Advance Nano Pulse projectiles + curved plasma wakes
+    const liveFoes=getHostiles?.()||[]
     for(let i=pulses.length-1;i>=0;i--){
       const p=pulses[i]
       p.life-=dt
       const stepDist=p.vel.length()*dt
       stepVec.copy(p.vel).normalize()
-      const hit=trace(p.pos,stepVec,stepDist+.22,.18,true)
+      const nextPos=p.pos.clone().addScaledVector(p.vel,dt)
+      const worldHit=trace(p.pos,stepVec,stepDist+.22,.18,true)
+      const foeHit=findSegmentHostileHit(p.pos,nextPos,liveFoes,p.twin?.65:.5)
+      const hit=(foeHit&&(!worldHit||foeHit.distance<=worldHit.distance))?foeHit:worldHit
       if(hit||p.life<=0){
         const impact=hit?hit.point:p.pos
         if(hit){
           const mult=p.overdrive?1.36:1
           const totalDmg=(p.twin?115:85)*mult
-          const hits=damageArea(impact,5.0,totalDmg,stepVec,'pulse',true)
+          const hits=damageArea(impact,5.0,totalDmg,stepVec,'pulse',!hit.enemy)
           if(hits>0)addUltCharge(p.twin?4.5:2.8)
           fx?.wave?.(impact,p.twin?5.4:4.2)
           fx?.hit?.(impact,hit.normal??new V(0,1,0),p.twin?.95:.6)
@@ -521,7 +560,7 @@ export function createRivalsSystem({
         scene.remove(p.mesh)
         pulses.splice(i,1)
       }else{
-        p.pos.addScaledVector(p.vel,dt)
+        p.pos.copy(nextPos)
         p.mesh.position.copy(p.pos)
         wakeHalf.set(0,p.twin?.13:.09,0)
         pulseWakes.push(p.lane,p.pos,wakeHalf,clock)

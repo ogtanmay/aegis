@@ -11,10 +11,25 @@ const fields=['resolution','shadows','aa','reflections','clouds','occlusion','bl
 function defaults(preset){
  return {preset,...Object.fromEntries(fields.map((n,i)=>[n,presetValues[preset][i]]))}
 }
+// Pure benchmark statistics calculator (avg FPS & 1%-low FPS — Item 100, unit-testable)
+export function computeBenchmarkStats(frameMsList){
+  const valid=(frameMsList||[]).filter(v=>Number.isFinite(v)&&v>0.1&&v<500)
+  if(!valid.length)return {avgFps:0,onePercentLowFps:0,frames:0}
+  const avgMs=valid.reduce((s,v)=>s+v,0)/valid.length
+  const sorted=[...valid].sort((a,b)=>b-a)
+  const cut=Math.max(1,Math.ceil(sorted.length*0.01))
+  const worstAvgMs=sorted.slice(0,cut).reduce((s,v)=>s+v,0)/cut
+  return {
+    avgFps:Math.round(1000/avgMs),
+    onePercentLowFps:Math.round(1000/worstAvgMs),
+    frames:valid.length
+  }
+}
+
 const fresh=()=>({
- video:{...defaults('ultra'),adaptive:true,meter:false},
- audio:{master:1,ambience:1,flight:1,effects:1,ui:1,muted:false},
- controls:{sensitivity:1,deadzone:.16,invertY:false,enabled:true}
+ video:{...defaults('ultra'),adaptive:true,meter:false,autoRepairCity:true},
+ audio:{master:1,ambience:1,flight:1,effects:1,ui:1,muted:false,adaptiveMusic:true},
+ controls:{sensitivity:1,deadzone:.16,invertY:false,enabled:true,quadControls:true}
 })
 const by=id=>document.getElementById(id)
 const audioRows=[['master','Master volume','All in-game audio'],['ambience','Ambience','Wind, water and rides'],['flight','Flight','Turbines, boost and tricks'],['effects','Effects','Attacks, debris and impacts'],['ui','Interface','Menus and suit assembly']]
@@ -52,7 +67,7 @@ const range=(id,title,sub,min=0,max=100,step=1)=>'<label class="s-row s-track"><
 const select=(id,title)=>'<label class="s-row"><span>'+title+'</span><select id="opt-'+id+'">'+selectOptions[id].map(([n,txt])=>'<option value="'+n+'">'+txt+'</option>').join('')+'</select></label>'
 const tabs={video:'Graphics',audio:'Audio',controls:'Controller'}
 const icons={video:'M3 4h18v13H3zM8 21h8M12 17v4M7 13l3-3 2 2 5-5',audio:'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',controls:'M7 6h10c3 0 4 4 5 10 0 4-3 4-5 1l-2-2H9l-2 2c-2 3-5 3-5-1C3 10 4 6 7 6zM6 11h4m-2-2v4m7-1h.1m2-2h.1'}
-export function makeOptions({model,sound,graphics,muted,meter,before}){
+export function makeOptions({model,sound,graphics,muted,meter,before,onBenchmark,onExportProfile,onImportProfile,onSettingChange}){
  const dlg=by('settings32')
  let tab='video',pad='',family='xbox',origin
  const video=()=>model.video
@@ -76,13 +91,23 @@ export function makeOptions({model,sound,graphics,muted,meter,before}){
      ${check('volumetric','Volumetric light')}${check('meter','FPS counter')}
     </div>
     ${check('adaptive','Adaptive resolution','Lower render scale during sustained frame drops.')}
+    ${check('autoRepairCity','Auto-Repair City (Damage Control)','Deploy yellow welding drones to rebuild destroyed billboards & landmarks.')}
+    <div class="s-kicker">Benchmark & Profile Transfer <span id="s-bench-result"></span></div>
+    <div class="s-util-row">
+      <button type="button" id="s-bench">Run 30s Skyline Benchmark</button>
+      <button type="button" id="s-export">Export Profile JSON</button>
+      <button type="button" id="s-import">Import Profile JSON</button>
+      <input type="file" id="s-import-file" accept=".json,application/json" hidden>
+    </div>
   </section>
   <section id="s-audio" role="tabpanel" aria-labelledby="s-tab-audio" hidden>
     ${audioRows.map(a=>range(...a)).join('')}
+    ${check('adaptiveMusic','Adaptive combat music','Dynamic industrial/rock stems during Bosses, Overdrive, and F1 final laps.')}
     ${check('muted','Mute all','Keep your individual levels.')}
   </section>
   <section id="s-controls" role="tabpanel" aria-labelledby="s-tab-controls" hidden>
     <div class="s-pairs">${check('enabled','Controller input')}${check('invertY','Invert look Y')}</div>
+    ${check('quadControls','Four-Quadrant Quick Controls','Bind Missile Salvo [F], Unibeam [1], Shield/Parry [K], and Melee Rush [J] instantly.')}
     ${range('sensitivity','Look sensitivity','Right stick',30,250,5)}
     ${range('deadzone','Stick dead zone','Increase if the camera drifts',4,35)}
     <div class="s-kicker">Button guide <span id="s-pad"></span></div>
@@ -156,6 +181,43 @@ export function makeOptions({model,sound,graphics,muted,meter,before}){
   if(tab==='video')applyVideo()
   sync();persist();sound.click()
  }
+ by('s-bench').onclick=()=>{
+  close()
+  onBenchmark?.(stats=>{
+   const el=by('s-bench-result')
+   if(el&&stats)el.textContent=`AVG ${stats.avgFps} FPS · 1% LOW ${stats.onePercentLowFps} FPS`
+  })
+ }
+ by('s-export').onclick=()=>{
+  const bundle={
+   version:2,
+   settings:model,
+   extra:onExportProfile?.()||{}
+  }
+  const blob=new Blob([JSON.stringify(bundle,null,2)],{type:'application/json'})
+  const url=URL.createObjectURL(blob)
+  const a=document.createElement('a')
+  a.href=url;a.download=`aegis-profile-${Date.now()}.json`;a.click()
+  setTimeout(()=>URL.revokeObjectURL(url),1500)
+  by('s-save').textContent='Profile JSON exported'
+ }
+ by('s-import').onclick=()=>by('s-import-file').click()
+ by('s-import-file').onchange=async e=>{
+  const file=e.target.files?.[0]
+  if(!file)return
+  try{
+   const parsed=JSON.parse(await file.text())
+   if(parsed?.settings){
+    for(const g in model)if(parsed.settings[g])Object.assign(model[g],parsed.settings[g])
+   }
+   if(parsed?.extra)onImportProfile?.(parsed.extra)
+   applyAudio();applyVideo();sync();persist()
+   by('s-save').textContent='Profile JSON imported!'
+  }catch{
+   by('s-save').textContent='Invalid JSON profile'
+  }
+  e.target.value=''
+ }
  dlg.addEventListener('cancel',e=>{e.preventDefault();close()})
  dlg.addEventListener('click',e=>{
   if(e.target===dlg){close();return}
@@ -172,6 +234,7 @@ export function makeOptions({model,sound,graphics,muted,meter,before}){
    model[tab][id]=val
    if(tab==='audio')applyAudio()
    if(tab==='video')applyVideo()
+   onSettingChange?.(tab,id,val)
    sync();persist()
  })
  dlg.addEventListener('change',()=>sound.click())

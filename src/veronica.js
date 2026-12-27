@@ -403,12 +403,29 @@ export function createVeronicaSystem(scene,{
   hbShadow.position.y=.04
   hbFrame.add(hbShadow)
 
+  // Item 39: Hulkbuster Replacement Part Drop Pod (arm/leg mid-air orbital delivery)
+  const partPod=new T.Group()
+  partPod.name='Veronica Replacement Part Pod'
+  partPod.visible=false
+  const partHull=new T.Mesh(new T.CylinderGeometry(.55,.72,2.1,10),podSteel)
+  const partCap=new T.Mesh(new T.ConeGeometry(.55,.75,10),podGold)
+  partCap.position.y=1.42
+  const partLimb=new T.Mesh(new T.BoxGeometry(.48,1.15,.52),podSteel)
+  partLimb.position.y=.1
+  const partGoldBand=new T.Mesh(new T.BoxGeometry(.54,.24,.56),podGold)
+  partGoldBand.position.y=-.18
+  const partThruster=new T.Mesh(new T.ConeGeometry(.68,2.6,10,1,true),flameMat)
+  partThruster.position.y=2.35
+  partPod.add(partHull,partCap,partLimb,partGoldBand,partThruster)
+  scene.add(partPod)
+
   let phase='idle' // 'idle' | 'dropping' | 'active'
-  let dropTimer=0,armorHp=0,maxArmorHp=300,repairDone=false
+  let dropTimer=0,armorHp=0,maxArmorHp=300,repairDone=false,partDropCooldown=0,partPodTimer=0
   let suitUpTimer=0
   let slamTimer=0,clapTimer=0,ramTimer=0,repairDroneTimer=0,unfoldTimer=0,hitFlashTimer=0,stride=0,repairPulseTimer=0
   let smBodyPitch=0,smHipY=1.42,smHipRoll=0,smChestPitch=.04,smChestYaw=0,smChestRoll=0
   const dropTarget=new V()
+  const partStart=new V()
 
   function setNormalSuitVisible(on){
     if(hero?.pivot)hero.pivot.visible=!!on
@@ -420,6 +437,7 @@ export function createVeronicaSystem(scene,{
       armorHp=0
       hbFrame.visible=false
       repairDrone.visible=false
+      partPod.visible=false
       setNormalSuitVisible(true)
       fx?.wave?.(playerPos.clone().setY(playerPos.y+1.2),9)
       sound?.impact?.(false)
@@ -446,13 +464,26 @@ export function createVeronicaSystem(scene,{
     notify?.(`${label}   /   Modular armor plates locked mid-flight!`,1.6)
   }
 
+  function requestRepairPartPod(playerPos,partLabel='Replacement Gauntlet'){
+    if(phase!=='active'||partPodTimer>0||partDropCooldown>0)return false
+    partPodTimer=.95
+    partDropCooldown=14
+    partStart.set(playerPos.x+3.5,playerPos.y+72,playerPos.z-3.5)
+    partPod.position.copy(partStart)
+    partPod.visible=true
+    sound?.prime?.(1)
+    notify?.(`VERONICA PART POD   /   ${partLabel} dropping from orbit!`,1.9)
+    voice?.('Veronica, give me a hand. Deploying replacement Hulkbuster limb pod.',true)
+    return true
+  }
+
   function deployRepairDrone(playerPos){
     repairDroneTimer=2.8
     repairDrone.visible=true
     repairPulseTimer=.95
-    armorHp=min(maxArmorHp,armorHp+150)
+    armorHp=min(maxArmorHp,armorHp+Math.round(maxArmorHp*.5))
     fx?.wave?.(playerPos.clone().setY(playerPos.y+1.5),11)
-    notify?.('VERONICA REPAIR POD   /   +150 Hulkbuster Armor restored!',1.8)
+    notify?.('VERONICA REPAIR POD   /   +50% Hulkbuster Armor restored!',1.8)
     voice?.('Deploying replacement Hulkbuster plating from Veronica.',true)
     return true
   }
@@ -463,9 +494,9 @@ export function createVeronicaSystem(scene,{
     armorHp-=absorbed
     hitFlashTimer=.18
     const leftover=amount-absorbed
-    if(armorHp<110&&!repairDone&&armorHp>0){
+    if(armorHp<maxArmorHp*.45&&!repairDone&&armorHp>0){
       repairDone=true
-      deployRepairDrone(playerPos)
+      requestRepairPartPod(playerPos,'Jackhammer Arm Pod')
     }
     if(armorHp<=0){
       phase='idle'
@@ -811,6 +842,27 @@ export function createVeronicaSystem(scene,{
       setNormalSuitVisible(true)
     }
 
+    if(partDropCooldown>0)partDropCooldown=max(0,partDropCooldown-dt)
+    if(partPodTimer>0){
+      partPodTimer=max(0,partPodTimer-dt)
+      const u=1-partPodTimer/.95
+      const ease=u*u
+      const targetPt=new V(playerPos.x+.95,playerPos.y+1.95,playerPos.z)
+      partPod.position.lerpVectors(partStart,targetPt,ease)
+      partPod.rotation.y+=dt*8
+      if(partPodTimer<=0){
+        partPod.visible=false
+        repairPulseTimer=1.25
+        armorHp=min(maxArmorHp,armorHp+Math.round(maxArmorHp*.5))
+        fx?.wave?.(targetPt,12)
+        fx?.flash?.(targetPt,0x66f0ff,2.8,.16)
+        sound?.latch?.(4)
+        sound?.impact?.(false)
+        onShake?.(.12,.16)
+        notify?.('REPLACEMENT LIMB LOCKED   /   +50% Hulkbuster Armor restored!',2.0)
+      }
+    }
+
     if(repairDroneTimer>0){
       repairDroneTimer=max(0,repairDroneTimer-dt)
       const a=time*3.4
@@ -838,16 +890,16 @@ export function createVeronicaSystem(scene,{
   }
 
   function reset(){
-    phase='idle';armorHp=0;repairDone=false;suitUpTimer=0
+    phase='idle';armorHp=0;repairDone=false;suitUpTimer=0;partDropCooldown=0;partPodTimer=0
     slamTimer=0;clapTimer=0;ramTimer=0;repairDroneTimer=0;unfoldTimer=0;hitFlashTimer=0;repairPulseTimer=0
     smBodyPitch=0;smHipY=1.42;smHipRoll=0;smChestPitch=.04;smChestYaw=0;smChestRoll=0
-    podGroup.visible=false;hbFrame.visible=false;suitUpGroup.visible=false;repairDrone.visible=false
+    podGroup.visible=false;hbFrame.visible=false;suitUpGroup.visible=false;repairDrone.visible=false;partPod.visible=false
     hbFrame.rotation.set(0,0,0);hbFrame.scale.setScalar(1)
     setNormalSuitVisible(true)
   }
 
   return {
-    deployOrEject,triggerMidAirSuitUp,absorbDamage,seismicSlam,thunderclap,jetRam,deployRepairDrone,update,reset,
+    deployOrEject,triggerMidAirSuitUp,absorbDamage,seismicSlam,thunderclap,jetRam,deployRepairDrone,requestRepairPartPod,update,reset,
     get active(){return phase==='active'},
     get dropping(){return phase==='dropping'},
     get armorHp(){return Math.ceil(armorHp)},

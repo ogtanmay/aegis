@@ -11,6 +11,7 @@ import {makeAssembly} from './assembly.js';
 import {makeMotion} from './motion.js';
 import {fitTitan} from './titan19.js';
 import {armor25} from './armor25.js';
+import {createRivalsEndgameModel} from './rivals-endgame-model.js';
 
 function armorMaterial() {
   const detail={value:0},finishMap={value:null};
@@ -263,7 +264,18 @@ function armorMaterial() {
   };
   return {material, current, shade, studio, forward, nozzle, camo, detail, finishMap, energy(value) {
     finish[7].z=1.9*value;finish[8].z=3.3*value;
-  }, set(i) {colors.forEach((color,k) => color.setHex(finishes[i][k]));}};
+  }, set(i) {colors.forEach((color,k) => color.setHex(finishes[i][k]));},
+  applyCustomColors(liv) {
+    if(!liv)return;
+    if(liv.shell){colors[2].set(liv.shell);colors[5].set(liv.shell).multiplyScalar(.55);}
+    if(liv.trim){colors[3].set(liv.trim);colors[4].set(liv.trim);colors[9].set(liv.trim);}
+    if(liv.frame){colors[1].set(liv.frame);colors[0].set(liv.frame).multiplyScalar(.45);}
+    if(liv.light){colors[7].set(liv.light);colors[8].set(liv.light).lerp(new THREE.Color(0xffffff),.45);}
+  },
+  setDamage(wear=0,flicker=1) {
+    finish[7].z=1.9*flicker*(1-wear*.22);
+    finish[8].z=3.3*flicker*(1-wear*.18);
+  }};
 }
 
 const node = (parent,x=0,y=0,z=0) => {
@@ -1705,7 +1717,16 @@ export function createHero(scene) {
   const assembly=titan?.assembly??makeAssembly(sections,armor);
   const wardrobe=suitRig(rig);
   const motion=makeMotion(rig);
-  let suit=-1,latch=0,auxiliary;
+  const rivalsEndgame=createRivalsEndgameModel(rig);
+  let suit=-1,latch=0,auxiliary,baseArmorHidden=false;
+  function syncBaseArmorVisibility(hide){
+    if(baseArmorHidden===hide)return;
+    baseArmorHidden=hide;
+    rig.pivot.traverse(o=>{
+      if(!o.isMesh||o===rivalsEndgame.wrapper)return;
+      if(o.material===armor.material)o.visible=!hide;
+    });
+  }
   function setSuit(i){
     const value=suits[i]?i:0;
     if(suit===value)return;
@@ -1714,11 +1735,20 @@ export function createHero(scene) {
     assembly.close();
     armor.set(suit);
     wardrobe.set(suit);
+    rivalsEndgame.setActive(!!suits[suit]?.rivalsEndgameModel);
+    syncBaseArmorVisibility(rivalsEndgame.isActiveAndReady());
     if(suit===20)auxiliary??=fitAuxiliaryJets(limbs);
   }
   function update(dt,state){
     if(suit<0||state.suit!=null)setSuit(state.suit??0);
-    titan?.lod(state);
+    const useRivalsGlb=!!suits[suit]?.rivalsEndgameModel;
+    rivalsEndgame.setActive(useRivalsGlb);
+    const glbLive=rivalsEndgame.isActiveAndReady();
+    if(glbLive)syncBaseArmorVisibility(true);
+    else{
+      syncBaseArmorVisibility(false);
+      titan?.lod(state);
+    }
     const q=state.cover||0;
     armor.studio.value=state.showcase&&suit===0?1:0;
     armor.camo.value=state.showcase||state.statue?0:Math.max(0,Math.min(1,state.stealthCamo||0));
@@ -1743,12 +1773,16 @@ export function createHero(scene) {
       scoop.position.x=s*(.11+.012*deploy);
       hatch.position.set(s*(.055-.055*slide),.484+.017*(1-slide),.165+.083*lift);
       hatch.rotation.set(-.18*(1-slide),s*.25*(1-slide),s*(1-slide)*.21)
-      hatch.visible=latch>.02;
+      hatch.visible=!glbLive&&latch>.02;
     }
     wardrobe.pose(state,dt);
     motion.exhaust(state,suit);
     if(suit===20)for(const fire of auxiliary)fire(state);
     assembly.update(state.assembly);
+    if(useRivalsGlb){
+      const rendered=rivalsEndgame.update(dt,state);
+      syncBaseArmorVisibility(rendered);
+    }
     root.updateMatrixWorld(true);
   }
   update(0,{suit:0});
@@ -1758,7 +1792,26 @@ export function createHero(scene) {
     const steps=({low:4,medium:5,high:7,ultra:9})[name]||9;
     for(const t of jetTaps)t.value=steps;
   }
-  return {...rig,update,setSuit,quality,assembly,material:armor.material,
+  const baseFinishCache=new THREE.Color()
+  function applyLivery(livery){
+    if(!livery){
+      armor.set(suit>=0?suit:0)
+      armor.material.metalness=.84
+      armor.material.roughness=.24
+      return
+    }
+    const colors=armor.material.userData?.plateColors
+    if(livery.shell&&armor.material.userData?.setSlot){
+      armor.material.userData.setSlot(2,livery.shell)
+    }
+    if(typeof livery.metalness==='number')armor.material.metalness=livery.metalness
+    if(typeof livery.roughness==='number')armor.material.roughness=livery.roughness
+    if(armor.applyCustomColors)armor.applyCustomColors(livery)
+  }
+  function setBattleDamage(wear=0,flicker=1){
+    if(armor.setDamage)armor.setDamage(wear,flicker)
+  }
+  return {...rig,update,setSuit,quality,assembly,rivalsEndgame,material:armor.material,applyLivery,setBattleDamage,
     armorMaterial(i){const a=armorMaterial();a.set(i);return a.material},
     get stridePhase(){return motion.phase},
   };

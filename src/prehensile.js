@@ -4,7 +4,7 @@ import {cycleTonyOutfit,loadTonyOutfitId,saveTonyOutfitId} from './stark-outfits
 
 const V=T.Vector3,{sin,cos,PI,max,min}=Math
 
-// Open-City Civilian Tony Stark & Mark 42 Prehensile Remote Suit-Up (Ctrl + X)
+// Open-City Civilian Tony Stark & Prehensile Remote Suit-Up (Ctrl + X)
 // + Broken-Suit Emergency Eject (press Enter for a random suit to fly in and cover Tony)
 // + Stark Tower Balcony Launch Mid-Air Suit-Up (armor pieces visibly fly onto Tony mid-air)
 const PART_DEFS=[
@@ -71,7 +71,7 @@ export function createPrehensileSuit(scene,{
   suits,finishes,statue,hero,land,trace,fx,sound,notify,voice,onComplete
 }){
   const root=new T.Group()
-  root.name='Open-City Tony & Mark 42 Prehensile'
+  root.name='Open-City Tony & Prehensile Armor'
   root.visible=false
   scene.add(root)
 
@@ -92,7 +92,7 @@ export function createPrehensileSuit(scene,{
   let brokenMode=false,airborneLaunch=false,silentEnter=false
   let walkPhase=0,walkWeight=0,runBlend=0,bodyOffsetYaw=0,turnRate=0
   const sentryPos=new V()
-  let sentryYaw=0,suitIndex=0,activePlumeMat=null
+  let sentryYaw=0,suitIndex=0,activePlumeMat=null,sentryNeedsRivalsSwap=false
   const flyingPieces=[]
   const down=new V(0,-1,0)
 
@@ -130,7 +130,18 @@ export function createPrehensileSuit(scene,{
       sentryYaw=yaw
 
       sentryHolder.clear()
-      const built=statue?.(suit)
+      const isRivalsGlb=!!suits[suit]?.rivalsEndgameModel
+      sentryNeedsRivalsSwap=false
+      let built=null
+      if(isRivalsGlb){
+        if(hero?.rivalsEndgame?.isReady?.()){
+          built=hero.rivalsEndgame.createStandingClone?.()??null
+        }else{
+          hero?.rivalsEndgame?.ensureLoaded?.()
+          sentryNeedsRivalsSwap=true
+        }
+      }
+      if(!built)built=statue?.(suit)
       if(built){
         sentryHolder.add(built)
       }else{
@@ -273,9 +284,156 @@ export function createPrehensileSuit(scene,{
 
   const targetWorld=new V(),curvePt=new V(),fwdVec=new V()
 
+  // Item 87: Tony Stark Out-of-Armor Gadget Wheel
+  const TONY_GADGETS=[
+    {id:'taser_glove',name:'IM3 Shock-Taser Glove',desc:'Close-range high-voltage stun discharge'},
+    {id:'watch_repulsor',name:'Wrist-Watch Repulsor',desc:'Compact palm concussive stun bolt'},
+    {id:'holo_decoy',name:'Holographic Decoy Puck',desc:'Projects glowing Tony decoy drawing enemy fire'}
+  ]
+  let selectedGadgetIdx=0,gadgetCooldown=0,slowMoOrbit=false,orbitAngle=0
+
+  // Item 38: Mark 42 Independent Gauntlet / Boot Summon mesh
+  const soloGauntlet=new T.Group()
+  soloGauntlet.visible=false
+  const sgShell=new T.Mesh(new T.CylinderGeometry(.09,.075,.38,12),new T.MeshStandardMaterial({color:0xdcb564,metalness:.92,roughness:.18}))
+  sgShell.rotation.x=PI*.5
+  const sgTrim=new T.Mesh(new T.BoxGeometry(.16,.06,.24),new T.MeshStandardMaterial({color:0xab1c26,metalness:.88,roughness:.22}))
+  sgTrim.position.y=.06
+  const sgCore=new T.Mesh(new T.CircleGeometry(.065,12),new T.MeshBasicMaterial({color:0x66f0ff,side:T.DoubleSide}))
+  sgCore.position.z=-.20
+  soloGauntlet.add(sgShell,sgTrim,sgCore)
+  root.add(soloGauntlet)
+  let soloTimer=0
+  const soloStart=new V(),soloTarget=new V()
+
+  // Item 87: Holographic Tony Decoy Puck
+  const decoyGroup=new T.Group()
+  decoyGroup.visible=false
+  const decoyMat=new T.MeshBasicMaterial({color:0x4ceeff,transparent:true,opacity:.48,wireframe:true})
+  const decoyTorso=new T.Mesh(new T.CapsuleGeometry(.22,.92,6,12),decoyMat)
+  decoyTorso.position.y=1.02
+  const decoyHead=new T.Mesh(new T.SphereGeometry(.14,10,8),decoyMat)
+  decoyHead.position.y=1.72
+  const decoyPuck=new T.Mesh(new T.CylinderGeometry(.14,.16,.04,14),new T.MeshStandardMaterial({color:0x38e8ff,emissive:0x38e8ff,emissiveIntensity:2.2}))
+  decoyPuck.position.y=.03
+  decoyGroup.add(decoyTorso,decoyHead,decoyPuck)
+  scene.add(decoyGroup)
+  let decoyTimer=0
+
+  function selectGadget(idxOrId){
+    if(typeof idxOrId==='number'){
+      selectedGadgetIdx=((idxOrId%TONY_GADGETS.length)+TONY_GADGETS.length)%TONY_GADGETS.length
+    }else{
+      const found=TONY_GADGETS.findIndex(g=>g.id===idxOrId)
+      if(found>=0)selectedGadgetIdx=found
+    }
+    const g=TONY_GADGETS[selectedGadgetIdx]
+    sound?.click?.()
+    notify?.(`TONY GADGET   /   ${g.name}`,1.5)
+    return g
+  }
+
+  function useGadget({pos,dir,damageArea,onFire}={}){
+    if(!active||gadgetCooldown>0)return false
+    const g=TONY_GADGETS[selectedGadgetIdx]
+    gadgetCooldown=.85
+    const origin=pos.clone().setY(pos.y+1.35)
+    if(g.id==='taser_glove'){
+      const hitPt=origin.clone().addScaledVector(dir,3.2)
+      fx?.flash?.(hitPt,0x66f0ff,2.4,.14)
+      fx?.wave?.(hitPt,5.2)
+      sound?.impact?.(false)
+      damageArea?.(hitPt,5.5,48,dir,'shock',false)
+      notify?.('SHOCK-TASER GLOVE   /   High-voltage stun discharge!',1.2)
+    }else if(g.id==='watch_repulsor'){
+      const hitPt=origin.clone().addScaledVector(dir,16)
+      fx?.beam?.(origin,hitPt,0x7ceeff,.14,.14)
+      fx?.flash?.(hitPt,0x7ceeff,2.0,.12)
+      sound?.fire?.(0)
+      damageArea?.(hitPt,4.2,42,dir,'beam',false)
+      notify?.('WRIST-WATCH REPULSOR   /   Stun bolt fired!',1.2)
+    }else{
+      decoyGroup.position.copy(pos).addScaledVector(dir,2.6)
+      decoyGroup.position.y=land.ground(decoyGroup.position.x,decoyGroup.position.z)+.02
+      decoyGroup.visible=true
+      decoyTimer=9.5
+      fx?.wave?.(decoyGroup.position,3.8)
+      sound?.prime?.(0)
+      notify?.('HOLOGRAPHIC DECOY PUCK   /   Projecting Stark mirage (9.5s)',1.6)
+    }
+    onFire?.(g)
+    return true
+  }
+
+  function summonGauntlet({pos,dir,targetPos,damageArea}={}){
+    if(!active||calling||soloTimer>0)return false
+    soloTimer=1.05
+    soloStart.set(pos.x+10,pos.y+9,pos.z+8)
+    soloTarget.copy(targetPos||pos.clone().setY(pos.y+1.35).addScaledVector(dir,12))
+    soloGauntlet.position.copy(soloStart)
+    soloGauntlet.visible=true
+    sound?.latch?.(4)
+    notify?.('MARK 42 GAUNTLET SUMMONED   /   Autonomous defensive repulsor!',1.8)
+    if(damageArea){
+      setTimeout(()=>{
+        fx?.beam?.(pos.clone().setY(pos.y+1.4),soloTarget,0x62e8ff,.20,.18)
+        fx?.flash?.(soloTarget,0x62e8ff,2.4,.14)
+        damageArea(soloTarget,6.0,68,dir,'beam',false)
+        sound?.fire?.(1)
+      },420)
+    }
+    return true
+  }
+
+  function toggleSlowMoOrbit(val){
+    slowMoOrbit=typeof val==='boolean'?val:!slowMoOrbit
+    notify?.(`ASSEMBLY CAMERA   /   Slow-Mo Orbit ${slowMoOrbit?'ON':'OFF'}`,1.5)
+    return slowMoOrbit
+  }
+
+  function getCameraOverride(pos){
+    if(!calling||!slowMoOrbit)return null
+    const rad=3.6
+    return {
+      active:true,
+      timeScale:.38,
+      camPos:new V(pos.x+cos(orbitAngle)*rad,pos.y+1.75,pos.z+sin(orbitAngle)*rad),
+      lookAt:new V(pos.x,pos.y+1.22,pos.z)
+    }
+  }
+
   function update({dt,time,pos,vel,yaw,pitch,pressed,analogForward=0,analogSide=0}){
+    if(decoyTimer>0){
+      decoyTimer=max(0,decoyTimer-dt)
+      decoyGroup.rotation.y+=dt*1.2
+      decoyMat.opacity=.32+.22*sin(time*14)
+      if(decoyTimer<=0)decoyGroup.visible=false
+    }
+    if(gadgetCooldown>0)gadgetCooldown=max(0,gadgetCooldown-dt)
+    if(soloTimer>0){
+      soloTimer=max(0,soloTimer-dt)
+      const u=1-soloTimer/1.05
+      const aimPt=pos.clone().add(new V(.45,1.35,-.35))
+      soloGauntlet.position.lerpVectors(soloStart,aimPt,min(1,u*1.7))
+      soloGauntlet.lookAt(soloTarget)
+      if(soloTimer<=0)soloGauntlet.visible=false
+    }
     if(!active)return false
     if(hero?.root)hero.root.visible=false
+    if(sentryNeedsRivalsSwap&&sentryHolder.visible&&suits[suitIndex]?.rivalsEndgameModel&&hero?.rivalsEndgame?.isReady?.()){
+      const cloned=hero.rivalsEndgame.createStandingClone?.()
+      if(cloned){
+        sentryHolder.clear()
+        sentryHolder.add(cloned)
+        sentryNeedsRivalsSwap=false
+      }
+    }
+
+    // Item 90: Auto-Suit-Up on Fall Rescue off Stark Penthouse balcony!
+    if(!calling&&pos.y>40&&vel.y<-14){
+      callArmor(pos,yaw,{airborneLaunch:true,suitIndex})
+      notify?.(`AUTO-SUIT-UP FALL RESCUE   /   ${suits[suitIndex]?.title||'Armor'} intercepting mid-dive!`,2.2)
+    }
 
     const fwd=(analogForward||(+pressed('KeyW'))-(+pressed('KeyS')))
     const str=(analogSide||(+pressed('KeyD'))-(+pressed('KeyA')))
@@ -317,11 +475,9 @@ export function createPrehensileSuit(scene,{
         pos.y=floorY
         vel.y=pressed('Space')?8.2:0
       }else{
-        // Gentle parachute-safe cap while in broken-suit eject so Tony doesn't plummet fatally
         vel.y=max(brokenMode?-14:-44,vel.y-(brokenMode?14:26)*dt)
         pos.y=max(groundY,pos.y+vel.y*dt)
       }
-      // Swept multi-height horizontal collision with wall-sliding (runs even when coasting)
       const stepDist=Math.hypot(vel.x,vel.z)*dt
       if(stepDist>1e-5){
         fwdVec.set(vel.x,0,vel.z).normalize()
@@ -380,7 +536,9 @@ export function createPrehensileSuit(scene,{
     })
 
     if(calling){
-      callTime+=dt
+      const effDt=slowMoOrbit?dt*.42:dt
+      callTime+=effDt
+      orbitAngle+=dt*1.9
       if(activePlumeMat)activePlumeMat.uniforms.clock.value=time
       const flightDur=airborneLaunch?.54:.60
       let allLatched=true
@@ -411,7 +569,7 @@ export function createPrehensileSuit(scene,{
           if(!p.latched){
             p.latched=true
             latchCount++
-            sound?.latch?.(latchCount%4)
+            sound?.latch?.(latchCount-1)
             fx?.flash?.(targetWorld,suits[suitIndex]?.color??0x68e8ff,.95,.07)
             if(latchCount%2===0)fx?.wave?.(targetWorld,2.6)
           }
@@ -436,12 +594,17 @@ export function createPrehensileSuit(scene,{
 
   return {
     stepOut,callArmor,reset,update,setOutfit,cycleOutfit,
+    selectGadget,useGadget,summonGauntlet,toggleSlowMoOrbit,getCameraOverride,
+    TONY_GADGETS,
     get active(){return active},
     get calling(){return calling},
     get broken(){return brokenMode},
     get suitIndex(){return suitIndex},
     get latchedPieces(){return latchCount},
     get outfit(){return tony.outfit},
-    stats:()=>({active,calling,broken:brokenMode,suitIndex,latchedPieces:latchCount,walkPhase,walkWeight,outfit:tony.outfit.id})
+    get gadget(){return TONY_GADGETS[selectedGadgetIdx]},
+    get decoyPos(){return decoyTimer>0?decoyGroup.position:null},
+    get slowMoOrbit(){return slowMoOrbit},
+    stats:()=>({active,calling,broken:brokenMode,suitIndex,latchedPieces:latchCount,walkPhase,walkWeight,outfit:tony.outfit.id,gadget:TONY_GADGETS[selectedGadgetIdx].id})
   }
 }

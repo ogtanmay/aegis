@@ -49,26 +49,33 @@ export function computeFlightTurnAssist({
  * - Movie-Style Airbrake: holding Alt or S at speed flares dorsal flaps for crisp stopping power
  * - Aerodynamic Power-Dive & Slingshot energy buildup
  */
+// Grounded top airspeed ceiling: ~400 km/h (111.12 m/s) so city flight feels weighty and immersive.
+export const MAX_FLIGHT_SPEED=111.12
+
 export function stepFlightVelocity(vel,dest,{
-  dt=1/60,burning=false,throttle=4.1,boostCap=140,pitch=0,boostLift=0,climb=0,heading,
-  airbraking=false,gliding=false,powerMult=1,diveEnergy=0
+  dt=1/60,burning=false,throttle=4.1,boostCap=108,pitch=0,boostLift=0,climb=0,heading,
+  airbraking=false,gliding=false,powerMult=1,diveEnergy=0,maxSpeed=MAX_FLIGHT_SPEED
 }={}){
+  const cap=Math.min(maxSpeed,MAX_FLIGHT_SPEED)
+  const clampedBoost=Math.min(boostCap,cap)
   const target=dest.clone()
   if(boostLift>0&&climb>=0)target.y=Math.max(target.y,8.5*boostLift/.22)
 
-  // Diving while boosting converts gravity into supersonic airspeed
+  // Diving while boosting converts gravity into grounded peak airspeed up to the 400 km/h cap
   if(burning&&pitch<-.14&&heading){
     const diveFactor=clamp((-pitch-.14)/.72,0,1)
-    const bonus=boostCap*.18*diveFactor*powerMult
+    const bonus=clampedBoost*.14*diveFactor*powerMult
     target.addScaledVector(heading,bonus)
   }
 
   // Slingshot climb boost when pulling out of a power-dive
   if(diveEnergy>.05&&pitch>.12&&heading){
     const pullOut=clamp((pitch-.12)/.65,0,1)*clamp(diveEnergy,0,1)
-    target.addScaledVector(heading,boostCap*.22*pullOut)
-    target.y+=16*pullOut
+    target.addScaledVector(heading,clampedBoost*.18*pullOut)
+    target.y+=14*pullOut
   }
+
+  if(target.length()>cap)target.setLength(cap)
 
   const curSpeed=vel.length()
   const tgtSpeed=target.length()
@@ -79,6 +86,7 @@ export function stepFlightVelocity(vel,dest,{
     const bleed=Math.exp(-dt*brakeRate)
     vel.multiplyScalar(bleed)
     if(tgtSpeed>1)vel.lerp(target,1-Math.exp(-dt*3.4))
+    if(vel.length()>cap)vel.setLength(cap)
     return vel
   }
 
@@ -103,7 +111,7 @@ export function stepFlightVelocity(vel,dest,{
     const turningLoad=clamp((1-align)*.5,0,1)
     const cornerSpeed=tgtSpeed*(1-.09*turningLoad)
     const accelRate=(burning?(tgtSpeed>curSpeed?throttle*1.36:throttle*.88):6.4)*clamp(powerMult,.8,1.35)
-    const nextSpeed=curSpeed+(cornerSpeed-curSpeed)*(1-Math.exp(-dt*accelRate))
+    const nextSpeed=Math.min(cap,curSpeed+(cornerSpeed-curSpeed)*(1-Math.exp(-dt*accelRate)))
 
     vel.copy(curDir).multiplyScalar(nextSpeed)
     return vel
@@ -111,6 +119,7 @@ export function stepFlightVelocity(vel,dest,{
 
   const rate=(burning?throttle*1.28:6.2)*clamp(powerMult,.8,1.35)
   vel.lerp(target,1-Math.exp(-dt*rate))
+  if(vel.length()>cap)vel.setLength(cap)
   return vel
 }
 
@@ -167,10 +176,10 @@ export function computeFlightCameraModifiers({
     return {fovBoost:0,distLag:0,turnLead:0,rollBoost:0,lowAltRush:0,proximityRush:0}
   }
   const clean=(1-clamp(aim,0,1))*(1-clamp(orbit,0,1))
-  const speedNorm=smoothstep(speed,18,165)
+  const speedNorm=smoothstep(speed,16,110)
   const lowAlt=1-smoothstep(Math.max(0,altitude),4,30)
-  const lowAltRush=lowAlt*smoothstep(speed,28,120)*clean
-  const proximityRush=clamp(proximity,0,1)*smoothstep(speed,24,110)*clean
+  const lowAltRush=lowAlt*smoothstep(speed,24,96)*clean
+  const proximityRush=clamp(proximity,0,1)*smoothstep(speed,20,92)*clean
   const kick=clamp(ignitionKick,0,1)*clean
 
   const accelSurge=clamp(accel/70,-.38,1)*clean

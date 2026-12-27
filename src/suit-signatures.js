@@ -7,7 +7,6 @@ const V=T.Vector3,{sin,cos,PI}=Math
 
 export const SUIT_SIGNATURE_META={
   'Mark 85':          {id:'mk85_lightning', name:'LIGHTNING SUPER-UNIBEAM', cd:9,  desc:'Absorbs ambient storm energy into a massive piercing beam.'},
-  'Mark 42':          {id:'mk42_swarm',     name:'PREHENSILE ARMOR SWARM',  cd:8,  desc:'Detaches glowing armor plates that orbit and boomerang into targets.'},
   'Rescue':           {id:'rescue_pulse',   name:'NANO REPAIR PULSE WAVE',  cd:10, desc:'Expanding emerald barrier heals you (+45 HP) and repairs allies.'},
   'Starboost':        {id:'starboost_drop', name:'ORBITAL DIVE-BOMB STRIKE',cd:9,  desc:'Blasts upward then slams down with a supersonic shock ring.'},
   'Stealth':          {id:'stealth_blink',  name:'SHADOW AMBUSH BLINK',     cd:7,  desc:'Cloaks, blinks forward 28 m, and delivers a guaranteed shock crit.'},

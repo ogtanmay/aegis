@@ -532,7 +532,14 @@ export function hangar(world,hero,suits){
     return winner
   }
   return {scene:hall,update,select,pick,screen,
-    statue:i=>pilots[(i+n)%n]?.clone()??null,
+    statue:i=>{
+      const idx=(i+n)%n
+      if(suits[idx]?.rivalsEndgameModel&&hero?.rivalsEndgame?.isReady?.()){
+        const cloned=hero.rivalsEndgame.createStandingClone?.()
+        if(cloned)return cloned
+      }
+      return pilots[idx]?.clone()??null
+    },
     get visibleCount(){return cases.visible?n:1},
     overview(value){expanded=!!value},get isOverview(){return expanded}}
 }

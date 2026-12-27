@@ -16,19 +16,20 @@ export function createRadialWheel({actions=[],sound}={}){
     const count=actions.length
     const radius=178
     el.innerHTML=`
-      <div style="position:relative;width:440px;height:440px;max-width:92vw;max-height:92vw;display:flex;align-items:center;justify-content:center;font-family:Type,'JetBrains Mono',monospace;">
+      <div style="position:relative;width:440px;height:440px;max-width:92vw;max-height:92vw;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',Type,system-ui,sans-serif;">
         <div style="position:absolute;inset:38px;border-radius:50%;border:2px solid rgba(92,236,255,.35);box-shadow:0 0 42px rgba(92,236,255,.16) inset;background:radial-gradient(circle,rgba(8,18,32,.78),rgba(6,12,24,.35));pointer-events:none;"></div>
-        <button id="rwCenter" style="position:relative;z-index:2;width:118px;height:118px;border-radius:50%;border:2px solid #5cecff;background:radial-gradient(circle,#102b46,#071220);color:#dff8ff;font-weight:800;font-size:12px;letter-spacing:.12em;cursor:pointer;box-shadow:0 0 28px rgba(92,236,255,.45);">
-          ARC MENU<br><span style="font-size:10px;opacity:.7;font-weight:600;">[Z / ESC]</span>
+        <button id="rwCenter" style="position:relative;z-index:2;width:124px;height:124px;border-radius:50%;border:2px solid #5cecff;background:radial-gradient(circle,#102b46,#071220);color:#dff8ff;font-family:'JetBrains Mono',Type,system-ui,sans-serif;font-weight:800;font-size:12px;letter-spacing:.12em;cursor:pointer;box-shadow:0 0 28px rgba(92,236,255,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.15;padding:0;">
+          <span>ARC MENU</span>
+          <span style="font-size:10px;opacity:.72;font-weight:600;letter-spacing:.08em;">[Z / ESC]</span>
         </button>
         ${actions.map((item,i)=>{
           const angle=(i/count)*Math.PI*2-Math.PI/2
           const x=Math.cos(angle)*radius
           const y=Math.sin(angle)*radius
           const accent=item.color||'#5cecff'
-          return `<button data-rw="${i}" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${x.toFixed(1)}px),calc(-50% + ${y.toFixed(1)}px));min-width:104px;padding:8px 10px;border-radius:11px;border:1px solid ${accent}88;background:rgba(10,18,32,.92);color:#eef8ff;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform .12s,background .12s;text-align:center;">
-            <div style="color:${accent};font-size:9px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:2px;">${item.group||''}</div>
-            ${item.label}
+          return `<button data-rw="${i}" class="rw-item" style="position:absolute;left:50%;top:50%;transform:translate(calc(-50% + ${x.toFixed(1)}px),calc(-50% + ${y.toFixed(1)}px));min-width:122px;padding:9px 13px;border-radius:3px;border:1.5px solid ${accent}bb;border-left:4px solid ${accent};background:rgba(10,16,28,.94);color:#eef8ff;font-family:'JetBrains Mono',Type,system-ui,sans-serif;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.55);transition:transform .12s,background .12s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.15;text-align:center;">
+            <span style="color:${accent};font-size:9px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;">${item.group||''}</span>
+            <span style="white-space:nowrap;">${item.label}</span>
           </button>`
         }).join('')}
       </div>

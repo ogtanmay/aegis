@@ -87,6 +87,25 @@ export function computeF1GearAndRpm(forwardSpeed){
   return {gear,label:String(gear),rpm}
 }
 
+/**
+ * Item 73: Pure aerodynamic slipstream drafting calculator.
+ * Returns speed bonus (+3.9 m/s ≈ +14 km/h) when within 18m directly behind an AI car.
+ */
+export function computeSlipstreamDrafting(x,z,fwdX,fwdZ,aiPositions=[]){
+  for(const ai of aiPositions){
+    if(!ai)continue
+    const dx=ai.x-x,dz=ai.z-z
+    const dist=Math.hypot(dx,dz)
+    if(dist>2.5&&dist<=18){
+      const dot=(dx*fwdX+dz*fwdZ)/dist
+      if(dot>=.90){
+        return {drafting:true,speedBonusMs:3.9,distance:dist}
+      }
+    }
+  }
+  return {drafting:false,speedBonusMs:0,distance:Infinity}
+}
+
 export function createF1CarState({x=-300,y=0.04,z=-1325,yaw=Math.PI*0.5}={}){
   return {
     x,y,z,
@@ -105,33 +124,50 @@ export function createF1CarState({x=-300,y=0.04,z=-1325,yaw=Math.PI*0.5}={}){
     slip:0,       // lateral slide magnitude for tire audio / camera roll
     roll:0,       // chassis body roll
     pitch:0,      // dive under braking / squat under throttle
-    barrierHit:0  // impulse magnitude when brushing TecPro barrier
+    barrierHit:0, // impulse magnitude when brushing TecPro barrier
+    tireCompound:'soft', // 'soft' | 'medium'
+    tireWear:0,          // 0 (fresh) .. 1 (worn)
+    pitTimer:0,          // >0 while executing 2.5s pit stop
+    inPitLane:false,
+    slipstreaming:false,
+    wetTrack:false
   }
 }
 
-/**
- * Advance F1 car physics by dt seconds.
- * Heading convention matches AEGIS player yaw:
- *   forward = (-Math.sin(yaw), 0, -Math.cos(yaw))
- *   right   = ( Math.cos(yaw), 0, -Math.sin(yaw))
- * So steering left (steerInput = -1) increases yaw (turns counter-clockwise / left),
- * and steering right (steerInput = +1) decreases yaw (turns clockwise / right).
- */
+export function triggerPitStop(state,nextCompound=null){
+  state.pitTimer=2.5
+  state.tireCompound=nextCompound||(state.tireCompound==='soft'?'medium':'soft')
+  return state
+}
+
 export function stepF1CarPhysics(state,input,dt,trackData=null){
   const throttle=clamp(input.throttle||0,0,1)
   const brake=clamp(input.brake||0,0,1)
-  const steerIn=clamp(input.steer||0,-1,1) // -1 left, +1 right
+  const steerIn=clamp(input.steer||0,-1,1)
   const boostReq=!!input.boost
   const holdGrid=!!input.holdGrid
+  const wet=!!(input.wetTrack||state.wetTrack)
+  state.wetTrack=wet
 
   state.barrierHit=0
 
-  // Smooth steering rack
+  // Item 72: 2.5-second animated pit stop refilling ERS & fresh compound tires
+  if(state.pitTimer>0){
+    state.pitTimer=Math.max(0,state.pitTimer-dt)
+    state.vx*=Math.exp(-dt*8);state.vz*=Math.exp(-dt*8);state.speed=0
+    state.ers=Math.min(1,state.ers+dt*.55)
+    state.tireWear=Math.max(0,state.tireWear-dt*.55)
+    if(state.pitTimer===0){
+      state.ers=1
+      state.tireWear=0
+    }
+    return state
+  }
+
   const steerBlend=1-Math.exp(-dt*F1_CAR_SPECS.steerRate*1.9)
   state.steer+=(steerIn-state.steer)*steerBlend
 
   if(holdGrid){
-    // On the 5-light start grid: rev the engine cleanly while holding position
     state.vx=0;state.vz=0;state.speed=0
     state.drsOpen=false;state.braking=brake>0.1
     state.gear=1;state.gearLabel='1'
@@ -146,11 +182,9 @@ export function stepF1CarPhysics(state,input,dt,trackData=null){
   const rightX=Math.cos(state.yaw)
   const rightZ=-Math.sin(state.yaw)
 
-  // Decompose current world velocity into forward + lateral components
   let vFwd=state.vx*fwdX+state.vz*fwdZ
   let vLat=state.vx*rightX+state.vz*rightZ
 
-  // Determine track surface if track spline data is provided
   let proj=null
   if(trackData?.points?.length){
     proj=projectPointToTrack(state.x,state.z,trackData.points,trackData.tangents,trackData.rights)
@@ -159,26 +193,35 @@ export function stepF1CarPhysics(state,input,dt,trackData=null){
     state.surface='asphalt'
   }
 
-  // ERS + DRS activation (requires throttle + speed > 14 m/s + ERS charge)
+  // Item 73: Aerodynamic Slipstream Drafting (<18m behind AI -> +14 km/h)
+  const draft=computeSlipstreamDrafting(state.x,state.z,fwdX,fwdZ,input.aiPositions||[])
+  state.slipstreaming=draft.drafting
+
   const canDrs=boostReq&&throttle>0.1&&vFwd>14&&state.ers>0.03
   state.drsOpen=canDrs
   if(canDrs){
     state.ers=Math.max(0,state.ers-dt*0.24)
   }else{
-    // Regenerate ERS rapidly under braking (MGU-K) and steadily on straights
     const regen=(brake>0.1&&vFwd>8?0.34:0.11)
     state.ers=Math.min(1,state.ers+dt*regen)
   }
 
-  const maxSpeed=canDrs?F1_CAR_SPECS.maxSpeedDrs:F1_CAR_SPECS.maxSpeedBase
+  // Item 72: Tire wear accumulation (soft grips higher, wears faster; medium endures longer)
+  const wearRate=state.tireCompound==='soft'?.0042:.0024
+  if(Math.abs(vFwd)>8){
+    state.tireWear=clamp(state.tireWear+wearRate*(1+Math.abs(state.steer)*.8)*dt,0,1)
+  }
+  const compoundBonus=state.tireCompound==='soft'?1.03:1.0
+  const wearPenalty=1-state.tireWear*.12
+  const pitLimiter=state.inPitLane?22:999
+
+  const maxSpeed=Math.min(pitLimiter,(canDrs?F1_CAR_SPECS.maxSpeedDrs:F1_CAR_SPECS.maxSpeedBase)*compoundBonus*wearPenalty+draft.speedBonusMs)
   const offTrack=state.surface==='runoff'||state.surface==='offtrack'
   const effectiveMax=offTrack?maxSpeed*0.72:maxSpeed
 
-  // Longitudinal acceleration / braking / reverse
   state.braking=false
   if(throttle>0.02){
-    const accel=canDrs?F1_CAR_SPECS.accelDrs:F1_CAR_SPECS.accelBase
-    // Realistic F1 torque curve: strong launch & mid-range, tapers cleanly near Vmax
+    const accel=(canDrs?F1_CAR_SPECS.accelDrs:F1_CAR_SPECS.accelBase)*(wet?.90:1)
     const speedRatio=clamp(vFwd/effectiveMax,0,1.2)
     const torque=Math.max(0.14,1-speedRatio*0.78)
     vFwd+=throttle*accel*torque*dt
@@ -189,13 +232,12 @@ export function stepF1CarPhysics(state,input,dt,trackData=null){
   if(brake>0.02){
     if(vFwd>1.2){
       state.braking=true
-      vFwd=Math.max(0,vFwd-brake*F1_CAR_SPECS.brakeDecel*dt)
+      vFwd=Math.max(0,vFwd-brake*F1_CAR_SPECS.brakeDecel*(wet?.78:1)*dt)
     }else{
       vFwd=Math.max(-F1_CAR_SPECS.maxReverse,vFwd-brake*22*dt)
     }
   }
 
-  // Aero drag + off-track gravel resistance
   const drag=(offTrack?F1_CAR_SPECS.offTrackDrag:F1_CAR_SPECS.coastDrag)*(throttle<0.05?1.15:0.22)
   if(Math.abs(vFwd)>0.01){
     const sign=Math.sign(vFwd)
@@ -203,31 +245,26 @@ export function stepF1CarPhysics(state,input,dt,trackData=null){
     vFwd=sign*nextMag
   }
 
-  // High-downforce speed-sensitive F1 cornering
   const absSpeed=Math.abs(vFwd)
   if(absSpeed>0.25){
-    // Tight low-speed hairpins + planted high-speed sweepers (F1 aero downforce)
     const speedNorm=clamp(absSpeed/82,0,1)
-    const yawRateMax=2.55-speedNorm*1.02
+    const yawRateMax=(2.55-speedNorm*1.02)*(wet?.84:1)*wearPenalty
     const turnDir=vFwd>=0?1:-1
     const lowSpeedRamp=clamp(absSpeed/5.5,0,1)
     const deltaYaw=-state.steer*yawRateMax*lowSpeedRamp*turnDir*dt
     state.yaw+=deltaYaw
   }
 
-  // Recompute basis after yaw update and kill lateral slip with high F1 tire grip
   const nFwdX=-Math.sin(state.yaw)
   const nFwdZ=-Math.cos(state.yaw)
   const nRightX=Math.cos(state.yaw)
   const nRightZ=-Math.sin(state.yaw)
 
-  // Slight cornering speed scrub when steering hard at peak speed
   if(absSpeed>20&&Math.abs(state.steer)>0.25){
     vFwd*=1-Math.abs(state.steer)*0.075*dt
   }
 
-  // High lateral downforce grip (slightly looser off-track)
-  const lateralGrip=offTrack?4.5:11.5
+  const lateralGrip=(offTrack?4.5:11.5)*(wet?.62:1)*wearPenalty
   vLat*=Math.exp(-dt*lateralGrip)
 
   state.vx=nFwdX*vFwd+nRightX*vLat
@@ -235,7 +272,6 @@ export function stepF1CarPhysics(state,input,dt,trackData=null){
   state.x+=state.vx*dt
   state.z+=state.vz*dt
 
-  // Soft TecPro safety barrier containment along the F1 circuit corridor (only while on peninsula)
   if(proj&&proj.distance<42){
     const afterProj=projectPointToTrack(state.x,state.z,trackData.points,trackData.tangents,trackData.rights)
     const maxLat=F1_CAR_SPECS.trackHalfBarrier-1.25
@@ -243,13 +279,11 @@ export function stepF1CarPhysics(state,input,dt,trackData=null){
       const side=Math.sign(afterProj.lateral)
       state.x=afterProj.centerX+afterProj.rightX*side*maxLat
       state.z=afterProj.centerZ+afterProj.rightZ*side*maxLat
-      // Reflect/damp outward velocity component along the barrier
       const outVel=state.vx*afterProj.rightX*side+state.vz*afterProj.rightZ*side
       if(outVel>0){
         state.barrierHit=Math.min(1,outVel/24)
         state.vx-=afterProj.rightX*side*outVel*1.22
         state.vz-=afterProj.rightZ*side*outVel*1.22
-        // Slight friction slowdown from barrier rub
         state.vx*=0.84
         state.vz*=0.84
       }
@@ -261,7 +295,6 @@ export function stepF1CarPhysics(state,input,dt,trackData=null){
   state.wheelSpin+=(vFwd/F1_CAR_SPECS.wheelRadius)*dt
   state.slip=clamp(Math.abs(vLat)/12+Math.abs(state.steer)*clamp(absSpeed/70,0,1)*0.35,0,1)
 
-  // Chassis pitch (squat on launch, nose dive on heavy braking) & cornering roll
   const targetPitch=state.braking?0.036:(throttle>0.1?-0.022*(canDrs?1.35:1):0)
   const targetRoll=-state.steer*clamp(absSpeed/60,0,1)*0.048
   state.pitch+=(targetPitch-state.pitch)*(1-Math.exp(-dt*10))

@@ -364,7 +364,7 @@ export function gamepad32({
  const opts={capture:true,signal:listeners.signal}
  const on=(name,fn)=>window.addEventListener(name,fn,opts)
  let profile=null,current=-1,last=0,mask=0,active=false,sleep=false,wake=false,gateStick=false
- let virtual=false,backTap=false,ctx=null,side=0,forward=0
+ let virtual=false,backTap=false,ctx=null,side=0,forward=0,thrusterThrottle=0
  function context(){
    const screen=mode()
    if(screen==='play')return dead()?'ko':riding()?'ride':'play'
@@ -392,7 +392,7 @@ export function gamepad32({
    actions[i]=null
  }
  function clear(){
-   side=forward=0
+   side=forward=thrusterThrottle=0
    repeat.dir=0;repeat.init=true;backTap=false
    for(let i=0;i<actions.length;i++)stop(i)
  }
@@ -478,6 +478,10 @@ export function gamepad32({
    const zone=clamp(Number.isFinite(config.deadzone)?config.deadzone:.16,.04,.48)
    stick(p.axes,0,1,zone,left,false)
    stick(p.axes,profile.rx,profile.ry,zone,right,true)
+   const rtBtn=p.buttons?.[7]
+   const rawRt=typeof rtBtn==='object'&&Number.isFinite(rtBtn?.value)?rtBtn.value:(rtBtn?.pressed?1:0)
+   const rtAxis=Number.isFinite(profile.rtAxis)&&Number.isFinite(p.axes?.[profile.rtAxis])?(p.axes[profile.rtAxis]+1)*.5:0
+   thrusterThrottle=clamp(Math.max(rawRt,rtAxis),0,1)
    let bits=readButtons(p,profile,last)
    if(-left.y>(last&bit(16) ? .21 : .32))bits|=bit(16)
    if(left.y>(last&bit(17) ? .21 : .32))bits|=bit(17)
@@ -514,6 +518,8 @@ export function gamepad32({
  }
  return {
    poll,down:code=>held.has(code),get side(){return side},get forward(){return forward},
+   get thrusterThrottle(){return thrusterThrottle},
+   get boost(){return thrusterThrottle>.72||held.has('ShiftLeft')},
    get active(){return active},get label(){return profile?.label||''},get family(){return profile?.family||''},
    dispose(){listeners.abort();clear();keyboard()}
  }

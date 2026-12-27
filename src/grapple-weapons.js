@@ -7,27 +7,39 @@ const V=T.Vector3,{sin,cos,PI}=Math
 // with a glowing cyan repulsor tether, levitates it ahead while flying, and hurls it at 118 m/s!
 
 const PROP_KINDS=[
-  {id:'taxi',   label:'Yellow Cab',       color:0xf4c430,size:[1.9,1.25,4.1],damage:125,radius:11},
-  {id:'tanker', label:'Roxxon Fuel Tank', color:0xd93829,size:[2.1,2.0,4.8], damage:165,radius:15},
-  {id:'girder', label:'Steel I-Beam',     color:0x788799,size:[.65,.65,5.8], damage:135,radius:10},
-  {id:'cryo',   label:'Cryo Canister',    color:0x66e3ff,size:[1.3,1.3,3.2], damage:145,radius:13}
+  {id:'taxi',      label:'Yellow Cab',          color:0xf4c430,size:[1.9,1.25,4.1],damage:125,radius:11},
+  {id:'container', label:'Shipping Container',  color:0xb83828,size:[2.35,2.35,5.4],damage:175,radius:14},
+  {id:'drone',     label:'Stunned Drone',       color:0x36485e,size:[1.1,1.6,1.1], damage:145,radius:12},
+  {id:'tanker',    label:'Roxxon Fuel Tank',    color:0xd93829,size:[2.1,2.0,4.8], damage:165,radius:15},
+  {id:'girder',    label:'Steel I-Beam',        color:0x788799,size:[.65,.65,5.8], damage:135,radius:10},
+  {id:'cryo',      label:'Cryo Canister',       color:0x66e3ff,size:[1.3,1.3,3.2], damage:145,radius:13},
+  {id:'pillar',    label:'Concrete Pillar',     color:0x868c94,size:[1.15,1.15,5.6],damage:195,radius:15}
 ]
 
 export function createGrappleWeapons(scene,{
-  fx,sound,notify,damageArea,onShake,biomeAt
+  fx,sound,notify,damageArea,onShake,biomeAt,getHostiles
 }={}){
   const holder=new T.Group()
   holder.name='Repulsor Grapple Payload'
   holder.visible=false
   scene.add(holder)
 
-  // Glowing cyan repulsor tether line
-  const tetherGeo=new T.CylinderGeometry(.065,.065,1,8,1,true)
+  // Glowing cyan magnetic repulsor tether beam + travelling energy rings
+  const tetherGeo=new T.CylinderGeometry(.065,.095,1,10,1,true)
   tetherGeo.rotateX(PI/2)
-  const tetherMat=new T.MeshBasicMaterial({color:0x5cecff,transparent:true,opacity:.85})
+  const tetherMat=new T.MeshBasicMaterial({color:0x5cecff,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false})
   const tether=new T.Mesh(tetherGeo,tetherMat)
   tether.visible=false
   scene.add(tether)
+
+  const rings=[]
+  const ringGeo=new T.TorusGeometry(.34,.025,6,18)
+  for(let i=0;i<3;i++){
+    const r=new T.Mesh(ringGeo,tetherMat)
+    r.visible=false
+    scene.add(r)
+    rings.push(r)
+  }
 
   let state='idle' // 'idle' | 'held' | 'thrown'
   let currentKind=PROP_KINDS[0]
@@ -39,19 +51,54 @@ export function createGrappleWeapons(scene,{
     if(payloadMesh){holder.remove(payloadMesh)}
     const g=new T.Group()
     const mat=new T.MeshStandardMaterial({color:kind.color,metalness:.68,roughness:.32})
-    const dark=new T.MeshStandardMaterial({color:0x1b2028,metalness:.5,roughness:.5})
+    const dark=new T.MeshStandardMaterial({color:0x1b2028,metalness:.55,roughness:.45})
+    const glass=new T.MeshStandardMaterial({color:0x5288aa,metalness:.88,roughness:.14})
+    const glow=new T.MeshBasicMaterial({color:0xff4438,toneMapped:false})
     const [sx,sy,sz]=kind.size
-    const body=new T.Mesh(new T.BoxGeometry(sx,sy,sz),mat)
-    g.add(body)
     if(kind.id==='taxi'){
-      const cab=new T.Mesh(new T.BoxGeometry(sx*.82,sy*.55,sz*.48),mat)
-      cab.position.set(0,sy*.55,-.15)
-      g.add(cab)
+      const body=new T.Mesh(new T.BoxGeometry(sx,sy*.55,sz),mat)
+      g.add(body)
+      const cab=new T.Mesh(new T.BoxGeometry(sx*.82,sy*.48,sz*.48),glass)
+      cab.position.set(0,sy*.5,-.15);g.add(cab)
+      const roof=new T.Mesh(new T.BoxGeometry(sx*.76,.08,sz*.38),mat)
+      roof.position.set(0,sy*.76,-.15);g.add(roof)
+      const wheelGeo=new T.CylinderGeometry(.32,.32,.22,12);wheelGeo.rotateZ(PI/2)
+      for(const wx of [-sx*.48,sx*.48])for(const wz of [-sz*.3,sz*.3]){
+        const w=new T.Mesh(wheelGeo,dark);w.position.set(wx,-sy*.25,wz);g.add(w)
+      }
+    }else if(kind.id==='container'){
+      const box=new T.Mesh(new T.BoxGeometry(sx,sy,sz),mat)
+      g.add(box)
+      for(let i=-4;i<=4;i++){
+        const rib=new T.Mesh(new T.BoxGeometry(sx+.08,sy*.94,.14),dark)
+        rib.position.z=i*.58;g.add(rib)
+      }
+    }else if(kind.id==='drone'){
+      const hull=new T.Mesh(new T.CylinderGeometry(.42,.34,1.25,10),dark)
+      g.add(hull)
+      const head=new T.Mesh(new T.SphereGeometry(.26,10,8),mat)
+      head.position.y=.78;g.add(head)
+      const visor=new T.Mesh(new T.BoxGeometry(.3,.08,.18),glow)
+      visor.position.set(0,.78,.2);g.add(visor)
+      for(const s of [-1,1]){
+        const wing=new T.Mesh(new T.BoxGeometry(.72,.14,.34),mat)
+        wing.position.set(s*.58,.25,-.14);wing.rotation.z=-s*.25;g.add(wing)
+      }
     }else if(kind.id==='tanker'||kind.id==='cryo'){
       const cyl=new T.Mesh(new T.CylinderGeometry(sx*.48,sx*.48,sz*.95,12),mat)
-      cyl.rotation.x=PI/2
-      g.add(cyl)
+      cyl.rotation.x=PI/2;g.add(cyl)
+      const band=new T.Mesh(new T.TorusGeometry(sx*.5,.06,8,18),dark)
+      g.add(band)
+    }else if(kind.id==='pillar'){
+      const col=new T.Mesh(new T.CylinderGeometry(sx*.52,sx*.58,sz,10),mat)
+      col.rotation.x=PI/2;g.add(col)
+      for(const z of [-sz*.48,sz*.48]){
+        const cap=new T.Mesh(new T.BoxGeometry(sx*1.1,sx*1.1,.28),dark)
+        cap.position.z=z;g.add(cap)
+      }
     }else{
+      const body=new T.Mesh(new T.BoxGeometry(sx,sy,sz),mat)
+      g.add(body)
       const cap=new T.Mesh(new T.BoxGeometry(sx*1.3,.14,sz),dark)
       cap.position.y=sy*.5;g.add(cap)
     }
@@ -59,59 +106,72 @@ export function createGrappleWeapons(scene,{
     holder.add(g)
   }
 
-  function pickKindForBiome(playerPos){
+  function pickKindForBiome(playerPos,heavyLift=false){
+    if(heavyLift)return PROP_KINDS.find(k=>k.id==='pillar')||PROP_KINDS[1]
+    const list=getHostiles?.()||[]
+    const nearDrone=list.find(h=>{
+      const hp=Array.isArray(h.pos)?h.pos:[h.pos?.x||0,h.pos?.y||0,h.pos?.z||0]
+      return !h.isBoss&&Math.hypot(hp[0]-playerPos.x,hp[2]-playerPos.z)<24
+    })
+    if(nearDrone)return PROP_KINDS.find(k=>k.id==='drone')
     const b=biomeAt?.(playerPos)?.id||'city'
-    if(b==='arctic')return PROP_KINDS[3]
-    if(b==='roxxon')return PROP_KINDS[1]
-    return Math.random()<.5?PROP_KINDS[0]:PROP_KINDS[2]
+    if(b==='arctic')return PROP_KINDS.find(k=>k.id==='cryo')
+    if(b==='roxxon')return PROP_KINDS.find(k=>k.id==='tanker')
+    if(playerPos.z<-200||Math.abs(playerPos.x)>210)return PROP_KINDS.find(k=>k.id==='container')
+    return Math.random()<.55?PROP_KINDS[0]:PROP_KINDS[1]
   }
 
-  function grab(playerPos,heading){
-    currentKind=pickKindForBiome(playerPos)
+  function grab(playerPos,heading,heavyLift=false){
+    currentKind=pickKindForBiome(playerPos,heavyLift)
     buildPayload(currentKind)
     state='held'
     holder.visible=true
     tether.visible=true
+    for(const r of rings)r.visible=true
     pos.copy(playerPos).addScaledVector(heading,7.5)
     pos.y+=1.4
     holder.position.copy(pos)
     sound?.prime?.(0)
     fx?.flash?.(pos,0x5cecff,1.5,.1)
-    notify?.(`REPULSOR GRAPPLE   /   ${currentKind.label} locked — Press [LMB] or [6] to hurl!`,1.8)
+    notify?.(`MAGNETIC GRAPPLE   /   ${currentKind.label} tethered — Press [LMB] or [6] to hurl!`,1.8)
     return true
   }
 
   function hurl(heading,grappleMult=1){
     if(state!=='held')return false
+    const mult=Math.max(.75,grappleMult||1)
     state='thrown'
     tether.visible=false
-    throwTimer=2.4
-    vel.copy(heading).normalize().multiplyScalar(118)
-    holder.userData.grappleMult=grappleMult
+    for(const r of rings)r.visible=false
+    throwTimer=2.6
+    vel.copy(heading).normalize().multiplyScalar(118*Math.sqrt(mult))
+    holder.userData.grappleMult=mult
     sound?.impact?.(false)
     fx?.flash?.(pos,0x5cecff,1.9,.1)
-    notify?.(`HURLING ${currentKind.label.toUpperCase()}!`,1.1)
+    notify?.(`HURLING ${currentKind.label.toUpperCase()} (${Math.round(mult*100)}% FORCE)!`,1.1)
     return true
   }
 
-  function toggleOrThrow(playerPos,heading,grappleMult=1){
+  function toggleOrThrow(playerPos,heading,grappleMult=1,heavyLift=false){
     if(state==='held')return hurl(heading,grappleMult)
-    if(state==='idle')return grab(playerPos,heading)
+    if(state==='idle')return grab(playerPos,heading,heavyLift)
     return false
   }
 
   function detonate(impactPos){
     const mult=holder.userData.grappleMult||1
     const dmg=currentKind.damage*mult
+    const rad=currentKind.radius*Math.min(1.5,0.85+mult*0.18)
     state='idle'
     holder.visible=false
     tether.visible=false
-    fx?.wave?.(impactPos.clone(),currentKind.radius)
+    for(const r of rings)r.visible=false
+    fx?.wave?.(impactPos.clone(),rad)
     fx?.hit?.(impactPos.clone(),new V(0,1,0),2.4)
     fx?.flash?.(impactPos.clone(),currentKind.color,2.4,.14)
     sound?.impact?.(true)
-    onShake?.(.13,.2)
-    damageArea?.(impactPos,currentKind.radius,dmg,vel.clone().normalize(),'shock',true)
+    onShake?.(.15,.22)
+    damageArea?.(impactPos,rad,dmg,vel.clone().normalize(),'shock',true)
   }
 
   function update(dt,time,playerPos,heading,trace,land){
@@ -123,11 +183,17 @@ export function createGrappleWeapons(scene,{
       holder.position.copy(pos)
       holder.rotation.set(sin(time*2.1)*.25,time*1.6,cos(time*1.8)*.2)
 
-      // Update repulsor tether beam between palm and held object
+      // Update repulsor tether beam + traveling magnetic rings
       mid.addVectors(anchor,pos).multiplyScalar(.5)
       tether.position.copy(mid)
       tether.lookAt(pos)
-      tether.scale.set(1,1,Math.max(.4,anchor.distanceTo(pos)))
+      const dist=Math.max(.4,anchor.distanceTo(pos))
+      tether.scale.set(1,1,dist)
+      for(let i=0;i<rings.length;i++){
+        const u=((time*1.5+i/rings.length)%1)
+        rings[i].position.lerpVectors(anchor,pos,u)
+        rings[i].lookAt(pos)
+      }
       return
     }
     if(state==='thrown'){
@@ -153,6 +219,7 @@ export function createGrappleWeapons(scene,{
 
   function reset(){
     state='idle';holder.visible=false;tether.visible=false
+    for(const r of rings)r.visible=false
   }
 
   return {

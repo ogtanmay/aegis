@@ -12,10 +12,22 @@ export const PHOTO_FILTERS=[
   {id:'noir',   label:'Noir',         css:'grayscale(1) contrast(1.32) brightness(.96)'}
 ]
 
-export function createPhotoMode({camera,canvas,notify,sound}={}){
+export const PHOTO_POSES=[
+  {id:'live',label:'Live Frame'},
+  {id:'hover',label:'Hover Ready'},
+  {id:'landing',label:'Hero Landing'},
+  {id:'unibeam',label:'Unibeam Aim'},
+  {id:'mach',label:'Mach Dive'},
+  {id:'victory',label:'Victory Pose'}
+]
+
+export function createPhotoMode({camera,canvas,notify,sound,onSunAngle,onPose}={}){
   let active=false
   let slowMo=false
   let filterIdx=0
+  let dofBlur=0
+  let sunAngle=38
+  let poseIdx=0
   let savedPos=new T.Vector3()
   let savedQuat=new T.Quaternion()
   let savedFov=61
@@ -25,7 +37,10 @@ export function createPhotoMode({camera,canvas,notify,sound}={}){
   let el=null
 
   function applyFilter(){
-    if(canvas)canvas.style.filter=PHOTO_FILTERS[filterIdx].css
+    if(!canvas)return
+    const base=PHOTO_FILTERS[filterIdx].css
+    const blurPart=dofBlur>.05?` blur(${dofBlur.toFixed(1)}px)`:''
+    canvas.style.filter=(base==='none'?'':base)+blurPart||'none'
   }
 
   function capturePng(){
@@ -46,22 +61,41 @@ export function createPhotoMode({camera,canvas,notify,sound}={}){
   function renderBar(){
     if(!el)return
     el.innerHTML=`
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(7,13,24,.9);border:1px solid rgba(92,236,255,.4);color:#eef8ff;font-family:Type,'JetBrains Mono',monospace;font-size:12px;box-shadow:0 14px 40px rgba(0,0,0,.55);">
-        <span style="color:#5cecff;font-weight:800;letter-spacing:.12em;">PHOTO MODE</span>
-        <span style="opacity:.7;">WASD / Space / C · Drag Orbit</span>
-        <label style="display:flex;align-items:center;gap:5px;">FOV
-          <input id="pmFov" type="range" min="25" max="105" value="${Math.round(camera?.fov||61)}" style="width:90px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:10px 14px;border-radius:12px;background:rgba(7,13,24,.92);border:1px solid rgba(92,236,255,.4);color:#eef8ff;font-family:Type,'JetBrains Mono',monospace;font-size:12px;box-shadow:0 14px 40px rgba(0,0,0,.55);">
+        <span style="color:#5cecff;font-weight:800;letter-spacing:.12em;">PHOTO MODE 2.0</span>
+        <label style="display:flex;align-items:center;gap:4px;">FOV
+          <input id="pmFov" type="range" min="25" max="95" value="${Math.round(camera?.fov||61)}" style="width:74px;">
         </label>
-        <button id="pmSlow" style="padding:5px 10px;border-radius:7px;border:1px solid ${slowMo?'#ffcf54':'rgba(255,255,255,.2)'};background:${slowMo?'rgba(255,207,84,.2)':'rgba(255,255,255,.07)'};color:#fff;cursor:pointer;font-weight:700;">${slowMo?'0.2× Slow-Mo':'Frozen'}</button>
-        <button id="pmFilter" style="padding:5px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;font-weight:700;">Filter: ${PHOTO_FILTERS[filterIdx].label}</button>
-        <button id="pmSnap" style="padding:5px 12px;border-radius:7px;border:none;background:#5cecff;color:#05131f;cursor:pointer;font-weight:800;">Save PNG</button>
-        <button id="pmExit" style="padding:5px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;font-weight:700;">Exit [Ctrl+P]</button>
+        <label style="display:flex;align-items:center;gap:4px;">DoF
+          <input id="pmDof" type="range" min="0" max="4" step="0.2" value="${dofBlur}" style="width:62px;">
+        </label>
+        <label style="display:flex;align-items:center;gap:4px;">Sun
+          <input id="pmSun" type="range" min="0" max="180" value="${sunAngle}" style="width:72px;">
+        </label>
+        <button id="pmPose" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(92,236,255,.35);background:rgba(92,236,255,.12);color:#fff;cursor:pointer;font-weight:700;">Pose: ${PHOTO_POSES[poseIdx].label}</button>
+        <button id="pmSlow" style="padding:5px 9px;border-radius:7px;border:1px solid ${slowMo?'#ffcf54':'rgba(255,255,255,.2)'};background:${slowMo?'rgba(255,207,84,.2)':'rgba(255,255,255,.07)'};color:#fff;cursor:pointer;font-weight:700;">${slowMo?'0.2× Slow-Mo':'Frozen'}</button>
+        <button id="pmFilter" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;font-weight:700;">${PHOTO_FILTERS[filterIdx].label}</button>
+        <button id="pmSnap" style="padding:5px 11px;border-radius:7px;border:none;background:#5cecff;color:#05131f;cursor:pointer;font-weight:800;">Save PNG</button>
+        <button id="pmExit" style="padding:5px 9px;border-radius:7px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;font-weight:700;">Exit</button>
       </div>
     `
     el.querySelector('#pmFov')?.addEventListener('input',e=>{
       if(!camera)return
       camera.fov=Number(e.target.value)
       camera.updateProjectionMatrix()
+    })
+    el.querySelector('#pmDof')?.addEventListener('input',e=>{
+      dofBlur=Number(e.target.value)||0
+      applyFilter()
+    })
+    el.querySelector('#pmSun')?.addEventListener('input',e=>{
+      sunAngle=Number(e.target.value)||38
+      onSunAngle?.(sunAngle)
+    })
+    el.querySelector('#pmPose')?.addEventListener('click',()=>{
+      poseIdx=(poseIdx+1)%PHOTO_POSES.length
+      onPose?.(PHOTO_POSES[poseIdx].id)
+      renderBar()
     })
     el.querySelector('#pmSlow')?.addEventListener('click',()=>{slowMo=!slowMo;renderBar()})
     el.querySelector('#pmFilter')?.addEventListener('click',()=>{

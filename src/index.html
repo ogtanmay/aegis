@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>AEGIS</title><style>/*STYLE*/</style></head>
+<title>AEGIS</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet"><style>/*STYLE*/</style></head>
 <body data-mode="boot">
 <canvas id="game"></canvas>
 <output id="meter19" hidden aria-live="off"></output>
@@ -33,7 +33,8 @@
  <symbol id="i-blades" viewBox="0 0 24 24"><path d="M4 20 19 3l-3 9-7 5-5 3Zm5-3 9-10"/></symbol>
 </defs></svg>
 <div id="vignette"></div><div id="flash"></div>
-<main id="menu">
+<main id="menu" data-menu-group="missions">
+ <div class="p5-stage" aria-hidden="true"><div class="p5-slash-red"></div><div class="p5-slash-white"></div><div class="p5-slash-ink"></div><div class="p5-halftone"></div></div>
  <header>
   <div class="brand"><svg aria-hidden="true"><use href="#i-wing"/></svg><span>AEGIS</span></div>
   <div class="tools">
@@ -60,16 +61,21 @@
    <div id="driveInfo" hidden><dt></dt><dd></dd></div>
   </dl>
   <h2 class="paused">Paused</h2>
+  <nav id="menuGroupTabs" class="p5-group-tabs" role="tablist" aria-label="Game mode groups">
+   <button type="button" role="tab" data-menu-tab="missions" aria-selected="true"><span>Missions</span></button>
+   <button type="button" role="tab" data-menu-tab="events" aria-selected="false"><span>Events</span></button>
+   <button type="button" role="tab" data-menu-tab="locations" aria-selected="false"><span>Locations</span></button>
+  </nav>
   <div class="actions">
-   <button id="start" disabled><span>Starting systems</span><small>Explore the city</small><i><svg aria-hidden="true"><use href="#i-flight"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="patrol"><span>City patrol</span><small>Fight street gangs</small><i><svg aria-hidden="true"><use href="#i-badge"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="arena"><span>Combat sim</span><small>Wave endurance</small><i><svg aria-hidden="true"><use href="#i-core"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="invasion"><span>Invasion</span><small>Close the rift</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 20a9.5 9.5 0 1 1 10 0M5 12a7 7 0 1 1 14 0M12 9v13m-4-7 4-6 4 6"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="course"><span>Gate run</span><small>Race the clock</small><i><svg aria-hidden="true"><use href="#i-gate"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="pier"><span>Northstar Pier</span><small>Explore the rides</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="10" r="8"/><circle cx="12" cy="10" r="2"/><path d="M12 2v6m-7 6 5-3m4-2 5-3M5 6l5 3m4 2 5 3M6 22l6-10 6 10M5 22h14"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="grandPrix"><span>Grand Prix</span><small>Coastal F1 circuit</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5m0 1c3-2 5 2 8 0s5 2 8 0v8c-3 2-5-2-8 0s-5-2-8 0"/><path d="M8 5.5v8M12 6v8M16 5.5v8M4 10c3-2 5 2 8 0s5 2 8 0"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="starkTowerBtn"><span>Stark Penthouse</span><small>Balcony dive launch</small><i><svg aria-hidden="true"><use href="#i-home"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
-   <button id="arcticBtn"><span>Arctic Outpost</span><small>Global cryo biome</small><i><svg aria-hidden="true"><use href="#i-flight"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="start" data-group="missions" disabled><span>Starting systems</span><small>Explore the city</small><i><svg aria-hidden="true"><use href="#i-flight"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="patrol" data-group="missions"><span>City patrol</span><small>Fight street gangs</small><i><svg aria-hidden="true"><use href="#i-badge"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="arena" data-group="missions"><span>Combat sim</span><small>Wave endurance</small><i><svg aria-hidden="true"><use href="#i-core"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="invasion" data-group="missions"><span>Invasion</span><small>Close the rift</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 20a9.5 9.5 0 1 1 10 0M5 12a7 7 0 1 1 14 0M12 9v13m-4-7 4-6 4 6"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="course" data-group="missions"><span>Gate run</span><small>Race the clock</small><i><svg aria-hidden="true"><use href="#i-gate"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="pier" data-group="events"><span>Northstar Pier</span><small>Explore the rides</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="10" r="8"/><circle cx="12" cy="10" r="2"/><path d="M12 2v6m-7 6 5-3m4-2 5-3M5 6l5 3m4 2 5 3M6 22l6-10 6 10M5 22h14"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="grandPrix" data-group="events"><span>Grand Prix</span><small>Coastal F1 circuit</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5m0 1c3-2 5 2 8 0s5 2 8 0v8c-3 2-5-2-8 0s-5-2-8 0"/><path d="M8 5.5v8M12 6v8M16 5.5v8M4 10c3-2 5 2 8 0s5 2 8 0"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="starkTowerBtn" data-group="locations"><span>Stark Penthouse</span><small>Balcony dive launch</small><i><svg aria-hidden="true"><use href="#i-home"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="arcticBtn" data-group="locations"><span>Arctic Outpost</span><small>Global cryo biome</small><i><svg aria-hidden="true"><use href="#i-flight"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
    <button id="meridian" class="paused"><span>Meridian</span><small>Visit the skyport</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="m7 7 10 10M7 17 17 7M12 4l3 8-3 8-3-8z"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
    <button id="restart" class="paused"><span>Restore city</span><small>Rebuild and restart</small><i><svg aria-hidden="true"><use href="#i-restore"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
    <button id="hangar" class="paused"><span>Main menu</span><small>Change your armor</small><i><svg aria-hidden="true"><use href="#i-home"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -85,7 +91,7 @@
  <section class="picker" aria-label="Equipped armor">
   <button id="prev" title="Previous armor" aria-label="Previous armor"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
   <div aria-live="polite">
-   <div id="suitLabel">01 / 38</div>
+   <div id="suitLabel">01 / 37</div>
    <strong id="suitName">Titan</strong>
    <div id="spec">Balanced</div>
   </div>
@@ -104,9 +110,12 @@
  <div class="hall-top">
   <div class="brand"><svg aria-hidden="true"><use href="#i-wing"/></svg><span>HALL OF ARMOR</span></div>
   <div class="hall-wings" role="group" aria-label="Workshop wings">
-   <button type="button" data-hall-wing="0" aria-pressed="false">Wing I (01–13)</button>
-   <button type="button" data-hall-wing="1" aria-pressed="false">Wing II (14–26)</button>
-   <button type="button" data-hall-wing="2" aria-pressed="true">Wing III (27–38)</button>
+   <button type="button" data-hall-wing="0" aria-pressed="false">Wing I (01–12)</button>
+   <button type="button" data-hall-wing="1" aria-pressed="false">Wing II (13–24)</button>
+   <button type="button" data-hall-wing="2" aria-pressed="false">Wing III (25–36)</button>
+   <button type="button" data-hall-wing="3" aria-pressed="true">Wing IV (37)</button>
+   <button type="button" id="hallPoseBtn" title="Cycle armor showcase pose [P]">Pose [P]</button>
+   <button type="button" id="hallLightBtn" title="Cycle studio lighting [L]">Lights [L]</button>
   </div>
   <button id="hallExit" type="button">Back to menu <kbd>Esc</kbd></button>
  </div>
@@ -124,14 +133,21 @@
    <button type="button" data-launch="grandPrix"><kbd>8</kbd> Grand Prix</button>
   </div>
  </div>
- <div id="hallOutfits" role="group" aria-label="Tony Stark outfits">
-  <span class="hall-outfit-label">Tony Outfit <kbd>C</kbd></span>
-  <button type="button" data-tony-outfit="stark_executive" aria-pressed="true" title="Stark Tower · Tailored navy suit, dark tie &amp; aviators">Executive</button>
-  <button type="button" data-tony-outfit="avengers_sabbath" aria-pressed="false" title="Avengers (2012) · Vintage graphic rock tee, bare forearms &amp; Mk VII bracelets">Avengers Tee</button>
-  <button type="button" data-tony-outfit="avengers_blazer" aria-pressed="false" title="Avengers (2012) · Open charcoal blazer over dark tee, amber aviators &amp; Mk VII cuffs">Avengers Blazer</button>
-  <button type="button" data-tony-outfit="im3_malibu" aria-pressed="false" title="Iron Man 3 (2013) · Heather charcoal henley, rolled sleeves &amp; Mk 42 forearm implants">IM3 Workshop</button>
-  <button type="button" data-tony-outfit="im3_tennessee" aria-pressed="false" title="Iron Man 3 (2013) · Insulated Rose Hill navy snow parka, fur collar &amp; winter gloves">IM3 Snow Parka</button>
-  <button type="button" data-tony-outfit="im3_mansion" aria-pressed="false" title="Iron Man 3 (2013) · DIY infiltration thermal, chest harness &amp; improvised repulsor glove">IM3 Tactical</button>
+ <div id="hallWardrobeWrap" class="hall-wardrobe">
+  <button type="button" id="hallOutfitToggle" aria-expanded="false" aria-controls="hallOutfits" title="Show or hide Tony Stark wardrobe [C cycles outfit]">
+   <span class="hw-tag">Wardrobe</span>
+   <strong id="hallOutfitCurrent">Executive</strong>
+   <kbd>C</kbd>
+   <i class="hw-caret" aria-hidden="true">▴</i>
+  </button>
+  <div id="hallOutfits" role="group" aria-label="Tony Stark outfits" hidden>
+   <button type="button" data-tony-outfit="stark_executive" aria-pressed="true" title="Stark Tower · Tailored navy suit, dark tie &amp; aviators">Executive</button>
+   <button type="button" data-tony-outfit="avengers_sabbath" aria-pressed="false" title="Avengers (2012) · Vintage graphic rock tee, bare forearms &amp; Mk VII bracelets">Avengers Tee</button>
+   <button type="button" data-tony-outfit="avengers_blazer" aria-pressed="false" title="Avengers (2012) · Open charcoal blazer over dark tee, amber aviators &amp; Mk VII cuffs">Avengers Blazer</button>
+   <button type="button" data-tony-outfit="im3_malibu" aria-pressed="false" title="Iron Man 3 (2013) · Heather charcoal henley, rolled sleeves &amp; Mk 42 forearm implants">IM3 Workshop</button>
+   <button type="button" data-tony-outfit="im3_tennessee" aria-pressed="false" title="Iron Man 3 (2013) · Insulated Rose Hill navy snow parka, fur collar &amp; winter gloves">IM3 Snow Parka</button>
+   <button type="button" data-tony-outfit="im3_mansion" aria-pressed="false" title="Iron Man 3 (2013) · DIY infiltration thermal, chest harness &amp; improvised repulsor glove">IM3 Tactical</button>
+  </div>
  </div>
  <div id="hallPrompt"></div>
 </section>
@@ -184,13 +200,30 @@
    <div><span>Space</span> Lift <span>Shift</span> Boost <span>U</span> Loop <span>V</span> Flip <span>H</span> Controls &amp; tricks</div>
    <div><span>J</span> Strike <span>K</span> Guard <span>L</span> Dodge <span>Tab</span> Focus <span>H</span> Controls &amp; tricks</div>
   </div>
- <div id="status" role="status"></div>
-</div>
+  <div id="rivalsBar" hidden aria-label="Marvel Rivals Iron Man combat bar">
+   <div class="rv-slot" data-rv="repulsor"><small>LMB</small><strong>REPULSOR</strong><span id="rvAmmo">100</span></div>
+   <div class="rv-slot" data-rv="unibeam"><small>RMB</small><strong>UNIBEAM</strong><span id="rvBeam">28.5M</span></div>
+   <div class="rv-slot" data-rv="hyper"><small>SHIFT</small><strong>HYPER-VEL</strong><span id="rvHyper">READY</span></div>
+   <div class="rv-slot" data-rv="missiles"><small>F</small><strong>MISSILES</strong><span id="rvMsl">READY</span></div>
+   <div class="rv-slot" data-rv="overdrive"><small>E</small><strong>OVERDRIVE</strong><span id="rvOvd">READY</span></div>
+   <div class="rv-slot rv-ult" data-rv="ult"><small>Q</small><strong>MAX PULSE</strong><span id="rvUlt">100%</span></div>
+  </div>
+  <div id="status" role="status"></div>
+ </div>
 <section id="ko" role="dialog" aria-modal="true" aria-labelledby="koTitle">
  <div><h2 id="koTitle">Armor offline</h2><p>Press <kbd>R</kbd> to restart the encounter.</p>
  <div class="actions"><button id="retry"><span>Retry patrol</span><svg aria-hidden="true"><use href="#i-restore"/></svg><svg aria-hidden="true"><use href="#i-chev"/></svg></button></div>
  </div>
 </section>
+<div id="invasionLoader" hidden role="status" aria-live="polite" aria-label="Loading Invasion mode">
+ <div class="inv-load-card">
+  <div class="inv-spinner" aria-hidden="true"><span></span></div>
+  <div class="inv-load-copy">
+   <strong>INVASION LOADING</strong>
+   <small id="invasionLoaderText">Deploying alien fleet &amp; sky breach…</small>
+  </div>
+ </div>
+</div>
 <dialog id="guide" hidden aria-labelledby="helpTitle">
  <div class="sheet">
   <div class="manualBar">
@@ -276,7 +309,7 @@
   <div class="forge-top">
    <div>
     <h2 id="forgeTitle">Modular Suit Forge</h2>
-    <p>4-Slot Hardware Architecture · 3×3 Holographic Circuit Grid</p>
+    <p>3×3 Holographic Circuit Grid · 5 Saveable Loadouts</p>
    </div>
    <button id="forgeClose" type="button" aria-label="Close Suit Forge"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>

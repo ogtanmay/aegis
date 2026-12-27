@@ -4,7 +4,6 @@ const cardinals=['N','NE','E','SE','S','SW','W','NW']
 
 export function visorPersona(kit,mode='fpv'){
   const suffix=mode==='third'?'TACTICAL HUD':'HELMET HUD'
-  if(kit?.title==='Mark 42')return `J.A.R.V.I.S. // ${suffix}`
   if(kit?.rivals)return `F.R.I.D.A.Y. // ${mode==='third'?'CHRONOVIUM HUD':'CHRONOVIUM OS'}`
   if(kit?.hulkbuster)return mode==='third'?'VERONICA // EXO-HUD':'VERONICA // EXO-LINK'
   if(kit?.nano||kit?.rescueDrones||kit?.title==='Mark 47')return `F.R.I.D.A.Y. // ${mode==='third'?'TACTICAL HUD':'TACTICAL OS'}`
@@ -21,10 +20,39 @@ export function compassHeading(yaw){
 export function createJarvisVisor({camera,sound,notify}={}){
   // viewMode is 'off' | 'fpv' | 'third'
   let viewMode='off'
-  const proj=new T.Vector3(),camDir=new T.Vector3(),delta=new T.Vector3()
+  const proj=new T.Vector3(),camDir=new T.Vector3(),camRight=new T.Vector3(),delta=new T.Vector3()
   let root=null,personaEl=null,headingEl=null,telemetryEl=null,ladderEl=null,systemEl=null
-  let leftWingEl=null,rightWingEl=null,haloEl=null,haloTagEl=null
-  const boxes=[]
+  let leftWingEl=null,rightWingEl=null,haloEl=null,haloTagEl=null,scanEl=null,glitchEl=null
+  const boxes=[],threatArcs=[]
+  let bootTimer=0,glitchTimer=0
+
+  // Item 91: Sculpted 3D Curved Helmet Interior Bezel attached to camera in F2 FPV mode
+  let bezelGroup=null
+  if(camera){
+    bezelGroup=new T.Group()
+    bezelGroup.name='3D Helmet Interior Bezel'
+    const frameMat=new T.MeshStandardMaterial({color:0x1b1e26,metalness:.9,roughness:.24,depthTest:false,transparent:true,opacity:.92})
+    const rimMat=new T.MeshBasicMaterial({color:0x5ceeff,transparent:true,opacity:.42,depthTest:false})
+    // Peripheral curved upper brow & lower jaw arches (leaves >85% center completely clear)
+    const brow=new T.Mesh(new T.TorusGeometry(.42,.042,8,28,Math.PI*.72),frameMat)
+    brow.position.set(0,.16,-.38);brow.rotation.z=Math.PI*.14
+    const browGlow=new T.Mesh(new T.TorusGeometry(.382,.0045,6,28,Math.PI*.68),rimMat)
+    browGlow.position.set(0,.16,-.375);browGlow.rotation.z=Math.PI*.16
+    const chin=new T.Mesh(new T.TorusGeometry(.43,.046,8,28,Math.PI*.64),frameMat)
+    chin.position.set(0,-.19,-.38);chin.rotation.z=-Math.PI*.82
+    const chinGlow=new T.Mesh(new T.TorusGeometry(.388,.0045,6,28,Math.PI*.6),rimMat)
+    chinGlow.position.set(0,-.19,-.375);chinGlow.rotation.z=-Math.PI*.80
+    // Subtle cheek side bolsters
+    for(const s of [-1,1]){
+      const cheek=new T.Mesh(new T.BoxGeometry(.07,.24,.06),frameMat)
+      cheek.position.set(s*.44,-.02,-.38);cheek.rotation.z=s*.22
+      bezelGroup.add(cheek)
+    }
+    bezelGroup.add(brow,browGlow,chin,chinGlow)
+    bezelGroup.renderOrder=999
+    bezelGroup.visible=false
+    camera.add(bezelGroup)
+  }
 
   function mount(){
     if(root||typeof document==='undefined')return
@@ -48,6 +76,9 @@ export function createJarvisVisor({camera,sound,notify}={}){
       </div>
       <div class="visor-telemetry" id="visorTelemetry">MACH 0.00 · G 1.0 · THREATS 0</div>
       <div class="visor-locks" id="visorLocks"></div>
+      <div class="visor-threats" id="visorThreats"></div>
+      <div class="visor-boot-scan" id="visorBootScan" hidden></div>
+      <div class="visor-glitch" id="visorGlitch" hidden></div>
     `
     host.prepend(root)
     personaEl=root.querySelector('#visorPersona')
@@ -59,6 +90,8 @@ export function createJarvisVisor({camera,sound,notify}={}){
     haloTagEl=root.querySelector('#visorHaloTag')
     ladderEl=root.querySelector('#visorLadder')
     telemetryEl=root.querySelector('#visorTelemetry')
+    scanEl=root.querySelector('#visorBootScan')
+    glitchEl=root.querySelector('#visorGlitch')
     const locks=root.querySelector('#visorLocks')
     for(let i=0;i<8;i++){
       const b=document.createElement('div')
@@ -68,15 +101,44 @@ export function createJarvisVisor({camera,sound,notify}={}){
       locks.append(b)
       boxes.push({el:b,title:b.firstElementChild,dist:b.lastElementChild})
     }
+    const threats=root.querySelector('#visorThreats')
+    for(let i=0;i<4;i++){
+      const a=document.createElement('div')
+      a.className='visor-threat-arc'
+      a.hidden=true
+      threats.append(a)
+      threatArcs.push(a)
+    }
+  }
+
+  function triggerBoot(){
+    mount()
+    bootTimer=.42
+    if(scanEl){
+      scanEl.hidden=false
+      scanEl.classList.remove('active')
+      void scanEl.offsetWidth
+      scanEl.classList.add('active')
+    }
+  }
+
+  function triggerGlitch(dmg=28){
+    if(dmg<20)return
+    mount()
+    glitchTimer=Math.min(.65,.28+dmg*.006)
+    if(glitchEl)glitchEl.hidden=false
   }
 
   function applyMode(next,silent=false,kit=null){
+    const prev=viewMode
     viewMode=next==='fpv'||next==='third'?next:'off'
     mount()
     if(root){
       root.hidden=viewMode==='off'
       root.dataset.view=viewMode
     }
+    if(bezelGroup)bezelGroup.visible=viewMode==='fpv'
+    if(prev==='off'&&viewMode!=='off')triggerBoot()
     if(typeof document!=='undefined'){
       document.body.classList.toggle('visor-fpv',viewMode==='fpv')
       document.body.classList.toggle('visor-tp',viewMode==='third')
@@ -186,28 +248,52 @@ export function createJarvisVisor({camera,sound,notify}={}){
       }
     }
 
-    let shown=0
-    for(let i=0;i<targets.length&&shown<boxes.length;i++){
+    if(bootTimer>0){
+      bootTimer=Math.max(0,bootTimer-1/60)
+      if(bootTimer===0&&scanEl)scanEl.hidden=true
+    }
+    if(glitchTimer>0){
+      glitchTimer=Math.max(0,glitchTimer-1/60)
+      if(glitchTimer===0&&glitchEl)glitchEl.hidden=true
+    }
+    if(bezelGroup)bezelGroup.visible=viewMode==='fpv'
+
+    let shown=0,arcs=0
+    camRight.set(1,0,0).applyQuaternion(camera.quaternion)
+    for(let i=0;i<targets.length;i++){
       const t=targets[i]
       delta.set(t.x-camera.position.x,t.y-camera.position.y,t.z-camera.position.z)
       const dist=delta.length()
-      if(dist<1.5||dist>1450||delta.dot(camDir)<=0)continue
+      if(dist<1.5||dist>1450)continue
+      const fwdDot=delta.dot(camDir)/dist
       proj.set(t.x,t.y,t.z).project(camera)
-      if(proj.z>1||Math.abs(proj.x)>.93||Math.abs(proj.y)>.88)continue
-      const box=boxes[shown++]
-      box.el.hidden=false
-      box.el.dataset.kind=t.kind||'hostile'
-      box.el.style.left=((proj.x*.5+.5)*100).toFixed(2)+'%'
-      box.el.style.top=((-proj.y*.5+.5)*100).toFixed(2)+'%'
-      if(box.title.textContent!==t.label)box.title.textContent=t.label
-      const dText=Math.round(dist)+' M'
-      if(box.dist.textContent!==dText)box.dist.textContent=dText
+      const inView=fwdDot>0&&proj.z<=1&&Math.abs(proj.x)<=.93&&Math.abs(proj.y)<=.88
+      if(inView){
+        if(shown<boxes.length){
+          const box=boxes[shown++]
+          box.el.hidden=false
+          box.el.dataset.kind=t.kind||'hostile'
+          box.el.style.left=((proj.x*.5+.5)*100).toFixed(2)+'%'
+          box.el.style.top=((-proj.y*.5+.5)*100).toFixed(2)+'%'
+          if(box.title.textContent!==t.label)box.title.textContent=t.label
+          const dText=Math.round(dist)+' M'
+          if(box.dist.textContent!==dText)box.dist.textContent=dText
+        }
+      }else if(arcs<threatArcs.length&&(t.kind==='boss'||t.kind==='missile'||dist<160)){
+        // Item 92: Pulsing red directional threat chevron pointing toward off-screen danger
+        const rightDot=delta.dot(camRight)/dist
+        const ang=Math.atan2(rightDot,fwdDot)*180/Math.PI
+        const arc=threatArcs[arcs++]
+        arc.hidden=false
+        arc.style.transform=`translate(-50%,-50%) rotate(${ang.toFixed(1)}deg)`
+      }
     }
     for(let i=shown;i<boxes.length;i++)boxes[i].el.hidden=true
+    for(let i=arcs;i<threatArcs.length;i++)threatArcs[i].hidden=true
   }
 
   return {
-    set,setThird,toggle,toggleThird,applyCamera,update,
+    set,setThird,toggle,toggleThird,applyCamera,update,triggerBoot,triggerGlitch,
     get active(){return viewMode!=='off'},
     get fpv(){return viewMode==='fpv'},
     get thirdPerson(){return viewMode==='third'},

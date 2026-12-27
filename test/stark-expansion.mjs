@@ -17,52 +17,46 @@ import {createJarvisVoice} from '../src/jarvis-voice.js'
 
 await prepare19()
 
-// 1. 38-suit roster & hardware rigs (including Marvel Rivals Iron Man and Mark 42)
-assert.equal(suits.length,38)
-assert.equal(finishes.length,38)
-assert.equal(suits[36].title,'Model 51')
-assert.equal(suits[36].rivals,true)
-assert.equal(suits[37].title,'Mark 42')
-assert.equal(suits[37].nano,true)
+// 1. 39-suit roster & hardware rigs (Hulkbuster & 5 heavy suits removed, Mark 86 at 38)
+assert.equal(suits.length,39)
+assert.equal(finishes.length,39)
+assert.equal(suits[35].title,'Model 51')
+assert.equal(suits[35].rivals,true)
+assert.equal(suits[36].title,'Mark 42')
+assert.equal(suits[36].nano,true)
+assert.equal(suits[38].title,'Mark 86')
+assert.equal(suits[38].rivalsOnly,true)
 
 const hero=createHero(new Scene())
-// Hulkbuster (32)
+// Rescue (32): dorsal wing pack + detaching 6-drone orbiting halo
 hero.setSuit(32)
-hero.update(1/60,{time:1,suit:32,action:'idle',fly:0,grounded:true})
-assert(hero.root.getObjectByName('Hulkbuster exo-yoke'),'Hulkbuster exo-yoke missing')
-assert(hero.root.getObjectByName('Hulkbuster power gauntlet 1'),'Hulkbuster power gauntlet missing')
-assert(hero.root.getObjectByName('Hulkbuster heavy greave 1'),'Hulkbuster heavy greave missing')
-
-// Rescue (33): dorsal wing pack + detaching 6-drone orbiting halo
-hero.setSuit(33)
-hero.update(1/60,{time:1,suit:33,action:'idle',fly:1,rescueDrones:0})
+hero.update(1/60,{time:1,suit:32,action:'idle',fly:1,rescueDrones:0})
 const dronePack=hero.root.getObjectByName('Rescue drone array')
 assert(dronePack,'Rescue drone array missing')
 const drone0=hero.root.getObjectByName('Rescue drone 0')
 const dockedPos=drone0.position.clone()
-hero.update(1/60,{time:1.5,suit:33,action:'idle',fly:1,rescueDrones:1})
+hero.update(1/60,{time:1.5,suit:32,action:'idle',fly:1,rescueDrones:1})
 assert(drone0&&drone0.position.distanceTo(dockedPos)>.3,'Rescue escort drones should detach into an orbiting halo when deployed')
 
-// Stealth (34): dorsal radar chines + deployable stealth blades + zero-recompile uniform camo
-hero.setSuit(34)
-hero.update(1/60,{time:1,suit:34,action:'nanoblade',phase:.35,stealthCamo:1})
+// Stealth (33): dorsal radar chines + deployable stealth blades + zero-recompile uniform camo
+hero.setSuit(33)
+hero.update(1/60,{time:1,suit:33,action:'nanoblade',phase:.35,stealthCamo:1})
 assert(hero.root.getObjectByName('Stealth dorsal chine 1'),'Stealth dorsal chine missing')
 const stealthBlade=hero.root.getObjectByName('Stealth wrist blade 1')
 assert(stealthBlade&&stealthBlade.visible,'Stealth wrist blade should deploy during nanoblade slash')
 assert.equal(hero.material.transparent,false,'Stealth camo must stay opaque via precompiled uniform dither without flipping material.transparent')
 
-// Silver Centurion (35): pauldrons + energizer blades + swiveling shoulder gatling
-hero.setSuit(35)
-hero.update(1/60,{time:1,suit:35,action:'nanoblade',phase:.35,autoTurret:1,turretYaw:.55})
-assert(hero.root.getObjectByName('Silver Centurion pauldron 1'),'Silver Centurion pauldron missing')
+// Silver Centurion (34): energizer blades + swiveling shoulder gatling
+hero.setSuit(34)
+hero.update(1/60,{time:1,suit:34,action:'nanoblade',phase:.35,autoTurret:1,turretYaw:.55})
 const centBlade=hero.root.getObjectByName('Silver Centurion energizer blade 1')
 assert(centBlade&&centBlade.visible,'Silver Centurion energizer blade should deploy during nanoblade slash')
 const turret=hero.root.getObjectByName('Silver Centurion shoulder gatling')
 assert(turret,'Silver Centurion shoulder gatling missing')
 
-// Model 51 (36): diamond Arc Reactor, flaring Armor Overdrive dorsal wings, missile pods, forearm Nano emitters
-hero.setSuit(36)
-hero.update(1/60,{time:1,suit:36,action:'idle',fly:1,rivalsOverdrive:1,rivalsMissile:1})
+// Model 51 (35): diamond Arc Reactor, flaring Armor Overdrive dorsal wings, missile pods, forearm Nano emitters
+hero.setSuit(35)
+hero.update(1/60,{time:1,suit:35,action:'idle',fly:1,rivalsOverdrive:1,rivalsMissile:1})
 assert(hero.root.getObjectByName('Model 51 diamond reactor'),'Model 51 diamond reactor missing')
 assert(hero.root.getObjectByName('Model 51 overdrive wing 1'),'Model 51 overdrive wing missing')
 assert(hero.root.getObjectByName('Model 51 missile pod 1'),'Model 51 missile pod missing')
@@ -71,7 +65,6 @@ assert(hero.root.getObjectByName('Model 51 nano emitter 1'),'Model 51 nano emitt
 // Cleanup when switching back to Titan (0)
 hero.setSuit(0)
 hero.update(1/60,{time:2,suit:0,action:'idle'})
-assert.equal(hero.root.getObjectByName('Hulkbuster exo-yoke'),undefined)
 assert.equal(hero.root.getObjectByName('Rescue drone array'),undefined)
 assert.equal(hero.root.getObjectByName('Silver Centurion shoulder gatling'),undefined)
 assert.equal(hero.root.getObjectByName('Model 51 diamond reactor'),undefined)
@@ -92,12 +85,12 @@ bay.update(landscapeCam,1.1,0,1/60)
 bay.overview(false)
 bay.update(portraitCam,1.2,0,1/60)
 delete globalThis.document;delete globalThis.innerWidth;delete globalThis.innerHeight
-for(let i=0;i<38;i++){
+for(let i=0;i<39;i++){
   const st=bay.statue(i)
   assert(st,'hangar.statue('+i+') should return a cloned 3D mannequin')
 }
 
-// 3. Hall of Armor: NPC Tony Stark, civilian & ARMORED walking animations, no-click mouse look & 3 wings (13/13/11)
+// 3. Hall of Armor: NPC Tony Stark, toggleable Wardrobe, 4 wings (12/12/12/3)
 const listeners=new Map()
 globalThis.window={
   addEventListener(type,fn){listeners.set(type,fn)},
@@ -113,11 +106,14 @@ const hall=createHall({
 })
 hall.enter(32)
 assert.equal(hall.active,true)
+assert.equal(hall.wardrobeOpen,false,'Hall Wardrobe should default collapsed for a clean viewport')
+assert.equal(hall.toggleWardrobe(),true,'Hall Wardrobe should toggle open')
+assert.equal(hall.toggleWardrobe(),false,'Hall Wardrobe should toggle closed')
 assert.equal(hall.stats().tonyNpc,true,'Tony Stark should be built from the in-game people21 streetKit NPC sculpts')
-assert.equal(hall.wing,2,'entering with suit 32 (Hulkbuster) should open Wing III (suits 27-38)')
+assert.equal(hall.wing,2,'entering with suit 32 (Rescue) should open Wing III (suits 24-35)')
 assert.equal(hall.stats().bays.length,12)
-assert.equal(hall.stats().bays[6],32)
-assert.equal(hall.stats().bays[11],37)
+assert.equal(hall.stats().bays[8],32)
+assert.equal(hall.stats().bays[11],35)
 
 // Free mouse-move look without mousedown or pointerLockElement
 const yawBefore=hall.stats().yaw,pitchBefore=hall.stats().pitch
@@ -132,16 +128,16 @@ listeners.get('keyup')?.({code:'KeyW'})
 
 hall.setWing(0)
 assert.equal(hall.wing,0)
-assert.equal(hall.stats().bays.length,13)
+assert.equal(hall.stats().bays.length,12)
 assert.equal(hall.stats().bays[0],0)
-hall.setWing(1)
-assert.equal(hall.wing,1)
-assert.equal(hall.stats().bays.length,13)
-assert.equal(hall.stats().bays[0],13)
+hall.setWing(3)
+assert.equal(hall.wing,3)
+assert.equal(hall.stats().bays.length,3)
+assert.equal(hall.stats().bays[2],38)
 
 // Suited-up walking animation: hero.root world displacement drives makeMotion 26-channel armor stride!
-hall.triggerSuitUp(36)
-assert.equal(equipped,36)
+hall.triggerSuitUp(35)
+assert.equal(equipped,35)
 assert.equal(hall.wearingSuit,true)
 const strideBefore=hero.stridePhase
 listeners.get('keydown')?.({code:'KeyW',preventDefault(){},stopImmediatePropagation(){}})
@@ -180,12 +176,11 @@ intact=false
 assert.equal(gantry.update(1,2,padPos,false,true),false,'damaged tower deck should take the gantry offline')
 assert.equal(gantry.root.visible,false)
 
-// 5. J.A.R.V.I.S. / F.R.I.D.A.Y. / VERONICA / CHRONOVIUM Visor & Third-Person HUD (F3)
+// 5. J.A.R.V.I.S. / F.R.I.D.A.Y. / CHRONOVIUM Visor & Third-Person HUD (F3)
 assert.match(visorPersona(suits[0]),/^J\.A\.R\.V\.I\.S\./)
 assert.match(visorPersona(suits[27]),/^F\.R\.I\.D\.A\.Y\./)
-assert.match(visorPersona(suits[33],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ TACTICAL HUD/)
-assert.match(visorPersona(suits[32],'third'),/^VERONICA \/\/ EXO-HUD/)
-assert.match(visorPersona(suits[36],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ CHRONOVIUM HUD/)
+assert.match(visorPersona(suits[32],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ TACTICAL HUD/)
+assert.match(visorPersona(suits[35],'third'),/^F\.R\.I\.D\.A\.Y\. \/\/ CHRONOVIUM HUD/)
 assert.equal(compassHeading(0).label,'000° N')
 assert.equal(compassHeading(-Math.PI/2).label,'090° E')
 assert.equal(compassHeading(Math.PI).label,'180° S')
@@ -219,7 +214,7 @@ const rivalsSys=createRivalsSystem({
   getHostiles:()=>[{pos:[0,2,-18]}]
 })
 // Verify Marvel Rivals skill set while keeping melee (J), guard (K), and Nano Shield (9) unlocked
-for(const blocked of ['Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit0','KeyY','KeyX','KeyT','KeyI']){
+for(const blocked of ['Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit0','KeyX','KeyI']){
   assert.equal(rivalsSys.allowsKey(blocked),false,`${blocked} must be blocked on Marvel Rivals Iron Man`)
   assert(RIVALS_BLOCKED_KEYS.has(blocked))
 }
@@ -329,7 +324,8 @@ const atmo=createAtmosphereAndUnibeam(new Scene(),{
 })
 assert.equal(atmo.isIceResistant(suits[0],0),false,'standard alloy suit should suffer high-altitude icing above 250 m')
 assert.equal(atmo.isIceResistant(suits[31],31),true,'Starboost space armor should resist high-altitude icing')
-assert.equal(atmo.isIceResistant(suits[36],36),true,'Marvel Rivals Chronovium armor should resist high-altitude icing')
+assert.equal(atmo.isIceResistant(suits[35],35),true,'Marvel Rivals Chronovium armor should resist high-altitude icing')
+assert.equal(atmo.isIceResistant(suits[38],38),true,'Mark 86 Endgame armor should resist high-altitude icing')
 for(let f=0;f<40;f++){
   atmo.update({
     dt:.25,time:f*.25,kit:suits[0],suit:0,

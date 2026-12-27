@@ -1,347 +1,320 @@
-// 4-Slot Modular Suit Forge & 3x3 Holographic Circuit Grid
-// Swap Wrist, Shoulder, Chest, and Booster hardware + wire circuit conduits for link synergies.
+// Modular Suit Forge — 3x3 Circuit Matrix & 5 Saveable Loadout Slots (Ctrl+F)
+// Pure performance & combat circuit modifiers with animated SVG conduits.
+// (3D armor look overrides, faceplate swaps, livery painting, and external shoulder pods removed.)
 
-export const STORAGE_KEY='aegis.suitForge.v1'
-export const CIRCUIT_BUDGET=5
+const STORAGE_KEY='aegis.suitForge.v2'
 
-export const FORGE_SLOTS={
-  wrist:{
-    label:'Wrist Arrays',
-    items:[
-      {id:'repulsor_mk3',name:'Mk III Palm Repulsors',desc:'Balanced pulse cadence & crisp tracking',mods:{damageMult:1.0,fireRateMult:1.0}},
-      {id:'tri_beam',name:'Tri-Beam Heavy Lasers',desc:'+26% beam & palm punch, heavier draw',mods:{damageMult:1.26,fireRateMult:.94,rechargeMult:.94}},
-      {id:'cryo_stabilizer',name:'Thermal-Pulse Gauntlets',desc:'+16% fire rate & high-altitude thermal shield',mods:{damageMult:1.08,fireRateMult:1.16,iceShield:true}},
-      {id:'grapple_amp',name:'Magnetic Grapple Amp',desc:'+45% environmental hurl force & melee punch',mods:{damageMult:1.12,meleeMult:1.28,grappleMult:1.45}}
-    ]
-  },
-  shoulder:{
-    label:'Shoulder Pods',
-    items:[
-      {id:'micro_salvo_4',name:'4-Cell Micro-Missiles',desc:'Standard 4-target aerial lock salvo',mods:{multiLockCap:4}},
-      {id:'jericho_6',name:'Jericho 6-Lock Pod',desc:'Paints up to 6 targets mid-flight (+22% salvo)',mods:{multiLockCap:6,salvoMult:1.22}},
-      {id:'centurion_rail',name:'Centurion Auto-Turret',desc:'+18% weapons power & 5-lock smart salvo',mods:{multiLockCap:5,damageMult:1.18}},
-      {id:'flare_chaff',name:'ECM Countermeasure Pod',desc:'+24% shield integrity & wider dodge window',mods:{multiLockCap:4,shieldMult:1.24}}
-    ]
-  },
-  chest:{
-    label:'Chest Reactor',
-    items:[
-      {id:'palladium_arc',name:'Mark VI Vibranium Arc',desc:'Clean all-around energy curve',mods:{rechargeMult:1.08}},
-      {id:'overdrive_uni',name:'RT Unibeam Overcharger',desc:'+30% Unibeam & chest blast output',mods:{damageMult:1.18,unibeamMult:1.30}},
-      {id:'aegis_capacitor',name:'Aegis Regen Capacitor',desc:'+28% armor shield & passive repair',mods:{shieldMult:1.28,hpRegen:3.2}},
-      {id:'subzero_core',name:'Starboost Cryo-Core',desc:'Full icing immunity + 18% faster recharge',mods:{rechargeMult:1.18,iceShield:true}}
-    ]
-  },
-  boosters:{
-    label:'Flight Boosters',
-    items:[
-      {id:'vector_flaps',name:'Articulated Vector Flaps',desc:'Sharpest corner carving & airbrake control',mods:{flightMult:1.08,carveMult:1.18}},
-      {id:'mach_scram',name:'Mach-3 Scramjet Nozzles',desc:'+22% top speed & explosive ignition kick',mods:{flightMult:1.22,rechargeMult:1.06}},
-      {id:'orbital_veronica',name:'Sub-Orbital Thruster Pack',desc:'+15% speed, full ice immunity & stratosphere climb',mods:{flightMult:1.15,iceShield:true,rechargeMult:1.12}},
-      {id:'hulkbuster_ram',name:'Kinetic Ram Thrusters',desc:'+30% dive slam & melee impact, +18% armor',mods:{flightMult:1.06,meleeMult:1.30,shieldMult:1.18}}
-    ]
-  }
-}
-
-// 3x3 Holographic Circuit Grid (indices 0..8, row-major)
-// Orthogonal neighbors get a +4% synergy bonus per linked pair!
-export const CIRCUIT_NODES=[
-  {id:0,code:'T1',name:'Aero Coil',kind:'flight',desc:'+6% speed'},
-  {id:1,code:'R1',name:'Arc Bus',kind:'recharge',desc:'+8% recharge'},
-  {id:2,code:'W1',name:'Pulse Amp',kind:'damage',desc:'+7% damage'},
-  {id:3,code:'S1',name:'Plate Mesh',kind:'shield',desc:'+8% shield'},
-  {id:4,code:'C0',name:'RT Core Hub',kind:'core',desc:'+5% all systems'},
-  {id:5,code:'W2',name:'Salvo Bus',kind:'salvo',desc:'+1 multi-lock'},
-  {id:6,code:'T2',name:'Vector Fin',kind:'flight',desc:'+6% speed'},
-  {id:7,code:'S2',name:'Thermal Grid',kind:'thermal',desc:'Anti-ice +6% shd'},
-  {id:8,code:'M1',name:'Kinetic Amp',kind:'melee',desc:'+12% melee/hurl'}
+export const FORGE_MODULES=[
+  {id:'A1',slot:'flight',   name:'Mach Vector Thrusters',  icon:'⚡',color:'#5cecff',desc:'+12% Top Speed & Boost Acceleration',      bonus:{flightMult:0.12}},
+  {id:'A2',slot:'flight',   name:'Cryo-Stabilized Wing',   icon:'❄',color:'#80f0ff',desc:'Prevents 380m High-Altitude Ice Stall',    bonus:{iceShield:1,carveMult:0.12}},
+  {id:'A3',slot:'flight',   name:'Sub-Orbital Ramjet',     icon:'🚀',color:'#ffae38',desc:'+18% Dive Recovery & Mach Surge',          bonus:{flightMult:0.18}},
+  {id:'B1',slot:'weapons',  name:'Arc-Capacitor Matrix',   icon:'◎',color:'#ffcf54',desc:'+15% All Repulsor & Unibeam Damage',       bonus:{damageMult:0.15}},
+  {id:'B2',slot:'weapons',  name:'Micro-Missile Rack',     icon:'✦',color:'#ff7838',desc:'+2 Simultaneous Multi-Lock Targets',       bonus:{multiLock:2,salvoMult:0.2}},
+  {id:'B3',slot:'weapons',  name:'Vibro-Gauntlet Coils',   icon:'✊',color:'#ff4458',desc:'+25% Aerial Lunge & Hulkbuster Slam',      bonus:{meleeMult:0.25}},
+  {id:'C1',slot:'defense',  name:'Nano-Weave Plating',     icon:'⬡',color:'#42ff9c',desc:'+25% Shield Integrity & Passive Regen',    bonus:{shieldMult:0.25,hpRegen:2.2}},
+  {id:'C2',slot:'defense',  name:'Magnetic Grapple Amp',   icon:'⛓',color:'#66f0ff',desc:'+35% Environmental Car-Throw Force',       bonus:{grappleMult:0.35}},
+  {id:'C3',slot:'defense',  name:'J.A.R.V.I.S. Auto-Vent', icon:'◈',color:'#c46eff',desc:'+22% Arc Recharge & Weapon Cooldowns',     bonus:{rechargeMult:0.22,fireRateMult:0.12}},
+  {id:'O1',slot:'overclock',name:'Plasma Overclock',       icon:'☢',color:'#ff4e28',desc:'+35% Weapon Output / -15% Shield',         bonus:{damageMult:0.35,shieldMult:-0.15,overclock:1}},
+  {id:'O2',slot:'overclock',name:'Scramjet Overdrive',     icon:'🔥',color:'#ff7a1f',desc:'+25% Top Speed / Faster Thruster Drain',   bonus:{flightMult:0.25,rechargeMult:-0.14,overclock:1}}
 ]
 
-export const FORGE_PRESETS=[
-  {
-    id:'silver_centurion',
-    name:'Silver Centurion',
-    tagline:'Heavy weapons & frontal fortress',
-    loadout:{
-      wrist:'tri_beam',shoulder:'centurion_rail',chest:'aegis_capacitor',boosters:'hulkbuster_ram',
-      circuit:[2,3,4,5,8]
-    }
-  },
-  {
-    id:'modular_mk13',
-    name:'Modular Mk XIII',
-    tagline:'Four-quadrant aerial lock-on specialist',
-    loadout:{
-      wrist:'grapple_amp',shoulder:'jericho_6',chest:'overdrive_uni',boosters:'vector_flaps',
-      circuit:[0,1,2,4,5]
-    }
-  },
-  {
-    id:'stratosphere_recon',
-    name:'Stratosphere Recon',
-    tagline:'Mach-3 high-altitude anti-ice interceptor',
-    loadout:{
-      wrist:'cryo_stabilizer',shoulder:'flare_chaff',chest:'subzero_core',boosters:'mach_scram',
-      circuit:[0,1,4,6,7]
-    }
-  }
+export const DEFAULT_LOADOUT_SLOTS=[
+  {name:'Dogfighter',   grid:['A1','B2','A3','C3','B1',null,null,'O2',null]},
+  {name:'Boss Buster',  grid:['B1','B3','O1','C1','B2','C2',null,null,null]},
+  {name:'Stratosphere', grid:['A2','A3','A1','C3','C1',null,null,null,null]},
+  {name:'Siege Breaker',grid:['B3','C2','C1','B1','O1','B2',null,null,null]},
+  {name:'Stealth Ops',  grid:['A1','C3','A2','B1',null,null,'C1',null,null]}
 ]
 
-export function defaultForgeLoadout(){
-  return {
-    wrist:'repulsor_mk3',
-    shoulder:'jericho_6',
-    chest:'palladium_arc',
-    boosters:'vector_flaps',
-    circuit:[1,4,5]
-  }
-}
-
-export function sanitizeLoadout(raw){
-  const def=defaultForgeLoadout()
-  if(!raw||typeof raw!=='object')return def
-  const out={...def}
-  for(const slot of Object.keys(FORGE_SLOTS)){
-    const valid=FORGE_SLOTS[slot].items.some(it=>it.id===raw[slot])
-    out[slot]=valid?raw[slot]:def[slot]
-  }
-  const uniq=[]
-  if(Array.isArray(raw.circuit)){
-    for(const n of raw.circuit){
-      const idx=Number(n)
-      if(Number.isInteger(idx)&&idx>=0&&idx<CIRCUIT_NODES.length&&!uniq.includes(idx)){
-        uniq.push(idx)
-        if(uniq.length>=CIRCUIT_BUDGET)break
+export function findGridLinkPairs(grid){
+  const pairs=[]
+  const byId=id=>FORGE_MODULES.find(m=>m.id===id)
+  for(let r=0;r<3;r++){
+    for(let c=0;c<3;c++){
+      const idx=r*3+c
+      const a=byId(grid[idx])
+      if(!a)continue
+      if(c<2){
+        const b=byId(grid[idx+1])
+        if(b&&(a.slot===b.slot||a.slot==='overclock'||b.slot==='overclock')){
+          pairs.push({from:idx,to:idx+1,color:a.color,sameSlot:a.slot===b.slot})
+        }
+      }
+      if(r<2){
+        const b=byId(grid[idx+3])
+        if(b&&(a.slot===b.slot||a.slot==='overclock'||b.slot==='overclock')){
+          pairs.push({from:idx,to:idx+3,color:a.color,sameSlot:a.slot===b.slot})
+        }
       }
     }
   }
-  out.circuit=uniq.length?uniq:def.circuit
-  return out
+  return pairs
 }
 
-export function loadForgeLoadout(){
-  if(typeof localStorage==='undefined')return defaultForgeLoadout()
+export function computeForgeModifiers(grid=[]){
+  let flightMult=1,carveMult=1,damageMult=1,salvoMult=1,meleeMult=1
+  let shieldMult=1,hpRegen=0,grappleMult=1,rechargeMult=1,fireRateMult=1
+  let multiLockCap=4,iceShield=false,overclockCount=0
+
+  const seen=new Set()
+  for(const id of grid){
+    if(!id||seen.has(id))continue
+    seen.add(id)
+    const mod=FORGE_MODULES.find(m=>m.id===id)
+    if(!mod)continue
+    const b=mod.bonus
+    if(b.flightMult)flightMult+=b.flightMult
+    if(b.carveMult)carveMult+=b.carveMult
+    if(b.damageMult)damageMult+=b.damageMult
+    if(b.salvoMult)salvoMult+=b.salvoMult
+    if(b.meleeMult)meleeMult+=b.meleeMult
+    if(b.shieldMult)shieldMult+=b.shieldMult
+    if(b.hpRegen)hpRegen+=b.hpRegen
+    if(b.grappleMult)grappleMult+=b.grappleMult
+    if(b.rechargeMult)rechargeMult+=b.rechargeMult
+    if(b.fireRateMult)fireRateMult+=b.fireRateMult
+    if(b.multiLock)multiLockCap+=b.multiLock
+    if(b.iceShield)iceShield=true
+    if(b.overclock)overclockCount++
+  }
+
+  const links=findGridLinkPairs(grid)
+  const synergyBonus=links.length*0.08
+  flightMult+=synergyBonus*0.5
+  damageMult+=synergyBonus*0.5
+  rechargeMult+=synergyBonus*0.5
+
+  return {
+    flightMult,carveMult,damageMult,salvoMult,meleeMult,
+    shieldMult:Math.max(0.55,shieldMult),
+    hpRegen,grappleMult,
+    rechargeMult:Math.max(0.65,rechargeMult),
+    fireRateMult,
+    multiLockCap:Math.min(9,multiLockCap),
+    iceShield,overclockCount,synergyLinks:links.length
+  }
+}
+
+function defaultState(){
+  return {
+    activeSlot:0,
+    slots:DEFAULT_LOADOUT_SLOTS.map(s=>({...s,grid:[...s.grid]}))
+  }
+}
+
+export function createSuitForge({sound,notify,onUpdate,onChange}={}){
+  const cbUpdate=onUpdate||onChange
+  let data=defaultState()
   try{
-    const txt=localStorage.getItem(STORAGE_KEY)
-    return txt?sanitizeLoadout(JSON.parse(txt)):defaultForgeLoadout()
-  }catch{
-    return defaultForgeLoadout()
-  }
-}
-
-export function saveForgeLoadout(loadout){
-  if(typeof localStorage==='undefined')return
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(sanitizeLoadout(loadout)))}catch{}
-}
-
-function countCircuitLinks(nodes){
-  const set=new Set(nodes)
-  let links=0
-  for(const id of set){
-    const r=Math.floor(id/3),c=id%3
-    if(c<2&&set.has(id+1))links++
-    if(r<2&&set.has(id+3))links++
-  }
-  return links
-}
-
-export function computeForgeModifiers(raw){
-  const l=sanitizeLoadout(raw)
-  const mods={
-    flightMult:1,
-    carveMult:1,
-    damageMult:1,
-    fireRateMult:1,
-    rechargeMult:1,
-    shieldMult:1,
-    meleeMult:1,
-    grappleMult:1,
-    unibeamMult:1,
-    salvoMult:1,
-    hpRegen:0,
-    multiLockCap:4,
-    iceShield:false,
-    links:0
-  }
-
-  for(const [slot,cfg] of Object.entries(FORGE_SLOTS)){
-    const item=cfg.items.find(it=>it.id===l[slot])
-    if(!item?.mods)continue
-    const m=item.mods
-    if(m.flightMult)mods.flightMult*=m.flightMult
-    if(m.carveMult)mods.carveMult*=m.carveMult
-    if(m.damageMult)mods.damageMult*=m.damageMult
-    if(m.fireRateMult)mods.fireRateMult*=m.fireRateMult
-    if(m.rechargeMult)mods.rechargeMult*=m.rechargeMult
-    if(m.shieldMult)mods.shieldMult*=m.shieldMult
-    if(m.meleeMult)mods.meleeMult*=m.meleeMult
-    if(m.grappleMult)mods.grappleMult*=m.grappleMult
-    if(m.unibeamMult)mods.unibeamMult*=m.unibeamMult
-    if(m.salvoMult)mods.salvoMult*=m.salvoMult
-    if(m.hpRegen)mods.hpRegen+=m.hpRegen
-    if(m.multiLockCap)mods.multiLockCap=Math.max(mods.multiLockCap,m.multiLockCap)
-    if(m.iceShield)mods.iceShield=true
-  }
-
-  for(const idx of l.circuit){
-    const node=CIRCUIT_NODES[idx]
-    if(!node)continue
-    if(node.kind==='flight')mods.flightMult*=1.06
-    else if(node.kind==='recharge')mods.rechargeMult*=1.08
-    else if(node.kind==='damage')mods.damageMult*=1.07
-    else if(node.kind==='shield')mods.shieldMult*=1.08
-    else if(node.kind==='salvo')mods.multiLockCap+=1
-    else if(node.kind==='thermal'){mods.iceShield=true;mods.shieldMult*=1.06}
-    else if(node.kind==='melee'){mods.meleeMult*=1.12;mods.grappleMult*=1.15}
-    else if(node.kind==='core'){
-      mods.flightMult*=1.05
-      mods.damageMult*=1.05
-      mods.rechargeMult*=1.05
-      mods.shieldMult*=1.05
+    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null')
+    if(saved&&Array.isArray(saved.slots)&&saved.slots.length===5){
+      data={
+        activeSlot:Math.max(0,Math.min(4,saved.activeSlot|0)),
+        slots:saved.slots.map((s,i)=>({
+          ...DEFAULT_LOADOUT_SLOTS[i],
+          ...s,
+          grid:Array.isArray(s.grid)&&s.grid.length===9?[...s.grid]:[...DEFAULT_LOADOUT_SLOTS[i].grid]
+        }))
+      }
     }
+  }catch{}
+
+  let selectedModId=FORGE_MODULES[0].id
+  let el=null
+  let isOpen=false
+
+  function currentSlot(){return data.slots[data.activeSlot]||data.slots[0]}
+  let modifiers=computeForgeModifiers(currentSlot().grid)
+
+  function save(){
+    const s=currentSlot()
+    modifiers=computeForgeModifiers(s.grid)
+    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data))}catch{}
+    cbUpdate?.(modifiers)
   }
 
-  const links=countCircuitLinks(l.circuit)
-  mods.links=links
-  if(links>0){
-    const syn=1+links*.04
-    mods.flightMult*=syn
-    mods.damageMult*=syn
-    mods.rechargeMult*=syn
+  function loadSlot(idx){
+    const i=((idx%5)+5)%5
+    data.activeSlot=i
+    save()
+    if(isOpen)render()
+    notify?.(`FORGE LOADOUT   /   Slot ${i+1}: ${data.slots[i].name}`,1.2)
+    return data.slots[i]
   }
-  return mods
-}
 
-export function mountSuitForge({onChange,sound}={}){
-  let loadout=loadForgeLoadout()
-  let mods=computeForgeModifiers(loadout)
-  const dialog=typeof document!=='undefined'?document.getElementById('suitForge'):null
+  function renameSlot(idx,name){
+    if(!data.slots[idx])return
+    data.slots[idx].name=String(name||`Loadout ${idx+1}`).slice(0,22)
+    save()
+  }
 
-  function emit(){
-    mods=computeForgeModifiers(loadout)
-    saveForgeLoadout(loadout)
-    onChange?.(mods,loadout)
-    render()
+  function exportConfig(){
+    return JSON.parse(JSON.stringify(data))
+  }
+
+  function importConfig(obj){
+    if(!obj||!Array.isArray(obj.slots)||obj.slots.length!==5)return false
+    data={
+      activeSlot:Math.max(0,Math.min(4,obj.activeSlot|0)),
+      slots:obj.slots.map((s,i)=>({
+        ...DEFAULT_LOADOUT_SLOTS[i],
+        ...s,
+        grid:Array.isArray(s.grid)&&s.grid.length===9?[...s.grid]:[...DEFAULT_LOADOUT_SLOTS[i].grid]
+      }))
+    }
+    save()
+    if(isOpen)render()
+    return true
+  }
+
+  function cellCenterPct(idx){
+    const r=Math.floor(idx/3),c=idx%3
+    return {x:c*33.33+16.66,y:r*33.33+16.66}
   }
 
   function render(){
-    if(!dialog)return
-    const body=dialog.querySelector('.forge-body')
-    if(!body)return
-    const pct=v=>`${Math.round(v*100)}%`
-    const presetsHtml=FORGE_PRESETS.map(p=>
-      `<button type="button" class="forge-preset" data-forge-preset="${p.id}"><strong>${p.name}</strong><small>${p.tagline}</small></button>`
-    ).join('')
-    const slotsHtml=Object.entries(FORGE_SLOTS).map(([key,cfg])=>`
-      <div class="forge-slot">
-        <h4>${cfg.label}</h4>
-        <div class="forge-options">
-          ${cfg.items.map(it=>`<button type="button" data-forge-slot="${key}" data-forge-item="${it.id}" aria-pressed="${loadout[key]===it.id}"><b>${it.name}</b><small>${it.desc}</small></button>`).join('')}
-        </div>
-      </div>`).join('')
-    const circuitHtml=CIRCUIT_NODES.map(n=>{
-      const on=loadout.circuit.includes(n.id)
-      return `<button type="button" class="circuit-node" data-circuit-node="${n.id}" aria-pressed="${on}"><span>${n.code}</span><b>${n.name}</b><small>${n.desc}</small></button>`
+    if(!el)return
+    const slot=currentSlot()
+    modifiers=computeForgeModifiers(slot.grid)
+    const links=findGridLinkPairs(slot.grid)
+
+    const svgLines=links.map(l=>{
+      const a=cellCenterPct(l.from),b=cellCenterPct(l.to)
+      const stroke=l.sameSlot?l.color:'#ff9944'
+      const glowW=l.sameSlot?5:3.5
+      return `<line x1="${a.x}%" y1="${a.y}%" x2="${b.x}%" y2="${b.y}%" stroke="${stroke}" stroke-opacity="0.35" stroke-width="${glowW+4}" stroke-linecap="round"/>
+      <line x1="${a.x}%" y1="${a.y}%" x2="${b.x}%" y2="${b.y}%" stroke="${stroke}" stroke-width="${glowW}" stroke-dasharray="8 6" stroke-linecap="round">
+        <animate attributeName="stroke-dashoffset" from="28" to="0" dur="1.1s" repeatCount="indefinite"/>
+      </line>`
     }).join('')
 
-    body.innerHTML=`
-      <div class="forge-presets">${presetsHtml}</div>
-      <div class="forge-layout">
-        <div class="forge-list">${slotsHtml}</div>
-        <div class="forge-circuit">
-          <div class="forge-circuit-head">
-            <h4>3×3 Holographic Circuit Grid</h4>
-            <span>Nodes ${loadout.circuit.length}/${CIRCUIT_BUDGET} · Links +${mods.links*4}%</span>
+    const slotTabs=data.slots.map((s,i)=>`
+      <button data-slot="${i}" type="button" style="padding:6px 10px;border-radius:6px;border:1px solid ${i===data.activeSlot?'#e60012':'rgba(255,255,255,.18)'};background:${i===data.activeSlot?'rgba(230,0,18,.28)':'rgba(255,255,255,.04)'};color:${i===data.activeSlot?'#fff':'#b4c2d0'};font-size:11px;font-weight:700;cursor:pointer;">
+        ${i+1}. ${s.name}
+      </button>
+    `).join('')
+
+    el.innerHTML=`
+      <div style="width:min(1040px,96vw);max-height:92vh;overflow:auto;background:linear-gradient(155deg,rgba(12,12,16,.97),rgba(20,16,22,.97));border:2px solid #e60012;border-radius:6px;padding:18px 20px;color:#f5f7fa;font-family:Type,'JetBrains Mono',monospace;box-shadow:10px 10px 0 rgba(0,0,0,.85);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:10px;letter-spacing:.2em;color:#ff4252;text-transform:uppercase;">STARK INDUSTRIES · SUIT FORGE</div>
+            <h2 style="margin:2px 0 0;font-size:19px;">3×3 CIRCUIT MATRIX &amp; LOADOUT SLOTS</h2>
           </div>
-          <div class="circuit-grid">${circuitHtml}</div>
-          <dl class="forge-metrics">
-            <div><dt>Mach Speed</dt><dd>${pct(mods.flightMult)}</dd></div>
-            <div><dt>Firepower</dt><dd>${pct(mods.damageMult)}</dd></div>
-            <div><dt>Recharge</dt><dd>${pct(mods.rechargeMult)}</dd></div>
-            <div><dt>Armor Shield</dt><dd>${pct(mods.shieldMult)}</dd></div>
-            <div><dt>Multi-Lock</dt><dd>${mods.multiLockCap} targets</dd></div>
-            <div><dt>Cryo-Shield</dt><dd>${mods.iceShield?'ACTIVE':'Standard'}</dd></div>
-          </dl>
+          <button id="forgeCloseBtn" type="button" style="padding:7px 14px;border-radius:4px;border:2px solid #fff;background:#e60012;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">Close [ESC]</button>
         </div>
-      </div>`
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">${slotTabs}</div>
+        <div style="display:grid;grid-template-columns:258px minmax(0,1fr) 206px;gap:14px;align-items:start;">
+          <div>
+            <div style="font-size:10px;letter-spacing:.16em;color:#cfd8e3;margin-bottom:6px;text-transform:uppercase;">3×3 Circuit Matrix (${links.length} Active Conduits)</div>
+            <div style="position:relative;width:254px;height:254px;">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;">${svgLines}</svg>
+              <div style="position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:9px;width:100%;height:100%;">
+                ${slot.grid.map((id,idx)=>{
+                  const mod=FORGE_MODULES.find(m=>m.id===id)
+                  return `<button data-cell="${idx}" type="button" style="border-radius:6px;border:2px solid ${mod?mod.color:'rgba(255,255,255,.2)'};background:${mod?`linear-gradient(145deg,${mod.color}30,rgba(14,14,18,.94))`:'rgba(14,14,18,.82)'};color:#eef8ff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px;text-align:center;">
+                    <span style="font-size:20px;line-height:1;">${mod?mod.icon:'+'}</span>
+                    <span style="font-size:9px;font-weight:800;letter-spacing:.04em;color:${mod?'#fff':'#7d8a98'};">${mod?mod.name.split(' ')[0]:'EMPTY'}</span>
+                  </button>`
+                }).join('')}
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <button id="forgeClearBtn" type="button" style="flex:1;padding:6px;border-radius:4px;border:1px solid rgba(255,96,96,.55);background:rgba(230,0,18,.18);color:#ffd2d2;font-size:10.5px;font-weight:700;cursor:pointer;">Clear Grid</button>
+              <button id="forgeRenameBtn" type="button" style="flex:1;padding:6px;border-radius:4px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-size:10.5px;font-weight:700;cursor:pointer;">Save Slot</button>
+            </div>
+          </div>
+
+          <div style="min-width:0;max-height:336px;overflow-y:auto;padding-right:4px;">
+            <div style="font-size:10px;letter-spacing:.16em;color:#cfd8e3;margin-bottom:6px;text-transform:uppercase;">Circuit &amp; Overclock Nodes</div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+              ${FORGE_MODULES.map(m=>{
+                const active=m.id===selectedModId
+                const placed=slot.grid.includes(m.id)
+                return `<button data-mod="${m.id}" type="button" style="display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:5px;border:1px solid ${active?m.color:'rgba(255,255,255,.14)'};background:${active?`${m.color}28`:'rgba(255,255,255,.03)'};color:#eef8ff;cursor:pointer;text-align:left;">
+                  <span style="font-size:16px;width:22px;text-align:center;">${m.icon}</span>
+                  <span style="min-width:0;flex:1;">
+                    <div style="font-size:10.5px;font-weight:800;color:${m.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${m.name} ${placed?'✓':''}</div>
+                    <div style="font-size:9.5px;color:#b4c4d4;line-height:1.2;">${m.desc}</div>
+                  </span>
+                </button>`
+              }).join('')}
+            </div>
+          </div>
+
+          <div style="background:rgba(8,8,12,.84);border:1px solid rgba(255,255,255,.22);border-radius:6px;padding:10px;">
+            <div style="font-size:10px;letter-spacing:.16em;color:#ff4252;margin-bottom:6px;text-transform:uppercase;">Live Modifiers</div>
+            <div style="display:grid;gap:5px;font-size:11px;font-variant-numeric:tabular-nums;">
+              <div>Flight Thrust: <strong style="color:#5cecff;">${Math.round(modifiers.flightMult*100)}%</strong></div>
+              <div>Weapon Output: <strong style="color:#ffcf54;">${Math.round(modifiers.damageMult*100)}%</strong></div>
+              <div>Shield Integrity: <strong style="color:${modifiers.shieldMult<1?'#ff705c':'#42ff9c'};">${Math.round(modifiers.shieldMult*100)}%</strong></div>
+              <div>Multi-Lock Cap: <strong style="color:#ff9e42;">${modifiers.multiLockCap} targets</strong></div>
+              <div>Grapple Force: <strong style="color:#66f0ff;">${Math.round(modifiers.grappleMult*100)}%</strong></div>
+              <div>Melee / Slam: <strong style="color:#ff6e78;">${Math.round(modifiers.meleeMult*100)}%</strong></div>
+              <div>Arc Recharge: <strong style="color:#c46eff;">${Math.round(modifiers.rechargeMult*100)}%</strong></div>
+              <div>Conduit Links: <strong style="color:#5cecff;">+${modifiers.synergyLinks*8}%</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `
+
+    el.querySelector('#forgeCloseBtn')?.addEventListener('click',close)
+    el.querySelectorAll('[data-slot]').forEach(btn=>btn.addEventListener('click',()=>{
+      sound?.click?.();loadSlot(Number(btn.dataset.slot))
+    }))
+    el.querySelectorAll('[data-mod]').forEach(btn=>btn.addEventListener('click',()=>{
+      selectedModId=btn.dataset.mod;sound?.click?.();render()
+    }))
+    el.querySelectorAll('[data-cell]').forEach(btn=>btn.addEventListener('click',()=>{
+      const idx=Number(btn.dataset.cell)
+      if(slot.grid[idx]===selectedModId)slot.grid[idx]=null
+      else slot.grid[idx]=selectedModId
+      sound?.click?.();save();render()
+    }))
+    el.querySelector('#forgeClearBtn')?.addEventListener('click',()=>{
+      slot.grid.fill(null);sound?.click?.();save();render()
+    })
+    el.querySelector('#forgeRenameBtn')?.addEventListener('click',()=>{
+      sound?.click?.();save();notify?.(`LOADOUT SAVED   /   Slot ${data.activeSlot+1}: ${slot.name}`,1.1)
+    })
+  }
+
+  function ensureDom(){
+    if(el||typeof document==='undefined')return
+    el=document.createElement('div')
+    el.id='suitForgeOverlay'
+    el.hidden=true
+    el.style.cssText='position:fixed;inset:0;z-index:88;display:none;align-items:center;justify-content:center;background:rgba(6,6,10,.82);'
+    el.addEventListener('click',e=>{if(e.target===el)close()})
+    document.body.appendChild(el)
   }
 
   function open(){
-    if(!dialog)return
-    if(dialog.open){close();return}
+    ensureDom()
+    if(!el)return
+    isOpen=true
+    el.hidden=false
+    el.style.display='flex'
     render()
-    dialog.hidden=false
-    try{
-      if(!dialog.open)dialog.showModal()
-    }catch{
-      dialog.setAttribute('open','')
-    }
-    sound?.click?.()
+    if(document.pointerLockElement)document.exitPointerLock?.()
   }
 
   function close(){
-    if(!dialog)return
-    try{
-      if(dialog.open)dialog.close()
-    }catch{
-      dialog.removeAttribute('open')
-    }
-    dialog.hidden=true
+    isOpen=false
+    if(el){el.hidden=true;el.style.display='none'}
   }
 
-  if(dialog){
-    dialog.addEventListener('click',e=>{
-      if(e.target===dialog){close();return}
-      const closeBtn=e.target.closest('#forgeClose')
-      if(closeBtn){close();sound?.click?.();return}
-      const presetBtn=e.target.closest('[data-forge-preset]')
-      if(presetBtn){
-        const p=FORGE_PRESETS.find(x=>x.id===presetBtn.dataset.forgePreset)
-        if(p){loadout=sanitizeLoadout(p.loadout);emit();sound?.click?.()}
-        return
-      }
-      const slotBtn=e.target.closest('[data-forge-slot]')
-      if(slotBtn){
-        const slot=slotBtn.dataset.forgeSlot,item=slotBtn.dataset.forgeItem
-        if(FORGE_SLOTS[slot]){
-          loadout=sanitizeLoadout({...loadout,[slot]:item})
-          emit();sound?.click?.()
-        }
-        return
-      }
-      const nodeBtn=e.target.closest('[data-circuit-node]')
-      if(nodeBtn){
-        const id=Number(nodeBtn.dataset.circuitNode)
-        const cur=new Set(loadout.circuit)
-        if(cur.has(id)){
-          if(cur.size>1)cur.delete(id)
-        }else{
-          if(cur.size>=CIRCUIT_BUDGET){
-            const first=loadout.circuit[0]
-            cur.delete(first)
-          }
-          cur.add(id)
-        }
-        loadout=sanitizeLoadout({...loadout,circuit:[...cur]})
-        emit();sound?.click?.()
-      }
-    })
-    dialog.addEventListener('cancel',e=>{e.preventDefault();close()})
-  }
-
-  render()
+  function toggle(){if(isOpen)close();else open()}
 
   return {
-    open,close,
-    get isOpen(){return !!dialog?.open},
-    get loadout(){return loadout},
-    get modifiers(){return mods},
-    applyPreset(id){
-      const p=FORGE_PRESETS.find(x=>x.id===id)
-      if(!p)return false
-      loadout=sanitizeLoadout(p.loadout)
-      emit()
-      return true
-    }
+    open,close,toggle,loadSlot,renameSlot,exportConfig,importConfig,
+    get isOpen(){return isOpen},
+    get modifiers(){return modifiers},
+    get activeSlot(){return data.activeSlot},
+    get slots(){return data.slots},
+    get grid(){return [...currentSlot().grid]}
   }
 }
+
+export const mountSuitForge=createSuitForge
