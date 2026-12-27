@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {SKILL_TARGET_LOCK_RANGE} from './target-lock.js'
 
 const {PI,sin,cos,abs,min,max,hypot,exp}=Math
 const clamp=(v,lo=0,hi=1)=>max(lo,min(hi,v))
@@ -227,13 +228,7 @@ export function createAdvancedCombatFlight(scene,{
   }
   root.add(satRing)
 
-  // ── 6. Re-Entry Plasma Cone Shader/Mesh (Item 17) ────────────────────────
-  const plasmaMat=new T.MeshBasicMaterial({
-    color:0xff6a1f,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide
-  })
-  const plasmaCone=new T.Mesh(new T.ConeGeometry(1.85,3.8,18,1,true),plasmaMat)
-  plasmaCone.visible=false
-  root.add(plasmaCone)
+  // ── 6. High-altitude re-entry thermal cone removed (keep light wind only) ──
 
   // ── 7. Curved Homing Micro-Missiles Pool (Item 6) ────────────────────────
   const paintedMissiles=[]
@@ -385,7 +380,7 @@ export function createAdvancedCombatFlight(scene,{
           const id=h.id||`${Math.round(hp.x)}_${Math.round(hp.z)}`
           if(state.paintedTargets.some(t=>t.id===id))continue
           const dist=camPos.distanceTo(hp)
-          if(dist<3||dist>260)continue
+          if(dist<2||dist>SKILL_TARGET_LOCK_RANGE)continue
           const dot=_v1.copy(hp).sub(camPos).divideScalar(dist).dot(camDir)
           if(dot>bestDot){bestDot=dot;best={id,pos:hp.clone(),label:(h.type||'TARGET').toUpperCase(),isBoss:!!h.isBoss}}
         }
@@ -538,11 +533,11 @@ export function createAdvancedCombatFlight(scene,{
     let windowShatterTriggered=false
     ensureHud()
     if(paintActive&&opts.camera){
-      const cands=(getHostiles?.()||[]).slice(0,paintCap)
+      const cands=(getHostiles?.()||[]).slice(0,paintCap*3)
       for(const h of cands){
         if(paintTargets.length>=paintCap)break
         const hp=h.pos?.isVector3?h.pos:Array.isArray(h.pos)?new V(h.pos[0],h.pos[1],h.pos[2]):null
-        if(hp&&!paintTargets.some(p=>p.pos.distanceToSquared(hp)<4)){
+        if(hp&&(!pos||pos.distanceTo(hp)<=SKILL_TARGET_LOCK_RANGE)&&!paintTargets.some(p=>p.pos.distanceToSquared(hp)<4)){
           paintTargets.push({pos:hp.clone()})
           sound?.click?.()
         }
@@ -730,16 +725,7 @@ export function createAdvancedCombatFlight(scene,{
     if(strat.zeroG&&!burning){
       vel.y+=9.8*(1-strat.gravityScale)*dt
     }
-    state.reentryPlasma=computeReentryPlasma(pos.y,vel.y)
-    if(state.reentryPlasma>0.05){
-      plasmaCone.visible=true
-      plasmaCone.position.copy(pos).add(new V(0,-0.4,0))
-      plasmaCone.rotation.set(PI,yaw,0)
-      plasmaMat.opacity=state.reentryPlasma*0.62
-      plasmaCone.scale.setScalar(0.85+state.reentryPlasma*0.55)
-    }else{
-      plasmaCone.visible=false
-    }
+    state.reentryPlasma=0
 
     // Item 18: Sub-Orbital Sat-Boost Slingshot (420m Veronica orbital ring)
     satRing.visible=activeMap==='city'

@@ -106,7 +106,7 @@ const hardware={
   Manta:{carry:.86,tip:'Release Shift and hold W to glide at speed.'},
   Citadel:{gauntlet:1.35,guard:.09,tip:'Punches hit 35% harder. Guard blocks 91% of damage.'},
   Comet:{throttle:7.8,run:5.4,sprint:9.45,tip:'Reach full thrust faster. Sprint speed is 25% lower.'},
-  'Mark 50':{guard:.075,nano:true,tip:'Nanotech arsenal: Nanoblades, Rotary Gun, Rocket Pods, Nanohammer, Shield, Crab Cannon & Displacer (Skill Wheel + F).'},
+  'Mark 50':{guard:.075,nano:true,tip:'Original nanotech suit. Full adaptive forearm & dorsal weapons via Skill Wheel + F.'},
   'Bleeding Edge':{guard:.065,nano:true,carry:.94,tip:'Comic Bleeding Edge nanotech with full adaptive forearm & dorsal weapons via Skill Wheel + F.'},
   'Mark 47':{throttle:4.8,run:7.2,sprint:13.1,guard:.21,carry:.08,modularPod:true,veronica:true,tip:'Modular combat armor with twin micro-rockets (Skill Wheel + F) and Veronica Hulkbuster orbital drop (Ctrl+V).'},
   'Mark 85':{guard:.085,nano:true,refocuser:true,veronica:true,carry:.12,throttle:4.5,tip:'Endgame nanotech. Dorsal Lightning Refocuser widens Nanohammer and supercharges all Skill Wheel + F weapons.'},

@@ -1,9 +1,11 @@
 // Pure target lock-on scoring and Tab cycling across patrol hostiles,
 // armored bosses, dynamic events, and invasion units/towers.
 
+export const SKILL_TARGET_LOCK_RANGE = 50
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
-export function scoreCandidate(origin, dir, candidatePos, { maxRange = 160, minDot = 0.05 } = {}) {
+export function scoreCandidate(origin, dir, candidatePos, { maxRange = SKILL_TARGET_LOCK_RANGE, minDot = 0.05 } = {}) {
   if (!origin || !dir || !candidatePos) return null
   const dx = candidatePos.x - origin.x
   const dy = candidatePos.y - origin.y
@@ -28,7 +30,7 @@ export function pickLockTarget({
   candidates = [],
   lockedId = null,
   cycle = false,
-  maxRange = 160,
+  maxRange = SKILL_TARGET_LOCK_RANGE,
   minDot = 0.05
 } = {}) {
   const scored = []

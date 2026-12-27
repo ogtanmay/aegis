@@ -17,11 +17,11 @@ const smoothstep=T.MathUtils.smoothstep
  * - 'hover': precision combat hover
  */
 export function classifyFlightState({
-  flying=false,speed=0,burning=false,airbraking=false,diving=false,moveLen=0
+  flying=false,speed=0,burning=false,airbraking=false,autoAirbraking=false,diving=false,moveLen=0
 }={}){
   if(!flying)return 'ground'
   if(diving)return 'dive'
-  if(airbraking&&speed>14)return 'airbrake'
+  if(airbraking&&(speed>14||(autoAirbraking&&speed>0)))return 'airbrake'
   if(burning&&speed>42)return 'mach'
   if(speed>18||moveLen>.25)return 'cruise'
   return 'hover'
@@ -46,17 +46,35 @@ export function computeFlightTurnAssist({
  * F1/F2/F4: Next-Gen Repulsor Flight Velocity Step
  * - High-authority centripetal carving so turns feel razor-sharp while accelerating
  * - Momentum Glide: releasing controls coasts smoothly with aerodynamic drag instead of abrupt snap-stop
- * - Movie-Style Airbrake: holding Alt or S at speed flares dorsal flaps for crisp stopping power
+ * - Movie-Style Airbrake: holding Alt / S or releasing controls after speeding flares dorsal flaps & retro-thrusters down to 0
  * - Aerodynamic Power-Dive & Slingshot energy buildup
  */
-// Grounded top airspeed ceiling: ~400 km/h (111.12 m/s) so city flight feels weighty and immersive.
+// Grounded global top airspeed ceiling: ~400 km/h (111.12 m/s) default,
+// unlocked to ~500 km/h (138.89 m/s) with Arc Power Thrusters mode.
 export const MAX_FLIGHT_SPEED=111.12
+export const THRUSTER_MAX_FLIGHT_SPEED=138.89
+
+export function getEffectiveMaxFlightSpeed(powerMode='balanced'){
+  return powerMode==='thrusters'?THRUSTER_MAX_FLIGHT_SPEED:MAX_FLIGHT_SPEED
+}
+
+/**
+ * Speed-dependent airbrake decay rate:
+ * Auto-airbrake flares dorsal flaps and carries momentum longer at high speeds
+ * (~5-6s stop from 400-500 km/h, ~3-4s from moderate cruise) while settling smoothly to 0.
+ * Manual hold (Alt / S) brakes crisply on demand.
+ */
+export function computeAirbrakeRate(speed=0,autoAirbraking=false){
+  if(!autoAirbraking)return speed>55?4.6:5.8
+  const highFrac=smoothstep(speed,16,125)
+  return 1.22-highFrac*.64
+}
 
 export function stepFlightVelocity(vel,dest,{
   dt=1/60,burning=false,throttle=4.1,boostCap=108,pitch=0,boostLift=0,climb=0,heading,
-  airbraking=false,gliding=false,powerMult=1,diveEnergy=0,maxSpeed=MAX_FLIGHT_SPEED
+  airbraking=false,autoAirbraking=false,gliding=false,powerMult=1,diveEnergy=0,maxSpeed=MAX_FLIGHT_SPEED
 }={}){
-  const cap=Math.min(maxSpeed,MAX_FLIGHT_SPEED)
+  const cap=clamp(maxSpeed,0,THRUSTER_MAX_FLIGHT_SPEED)
   const clampedBoost=Math.min(boostCap,cap)
   const target=dest.clone()
   if(boostLift>0&&climb>=0)target.y=Math.max(target.y,8.5*boostLift/.22)
@@ -80,12 +98,13 @@ export function stepFlightVelocity(vel,dest,{
   const curSpeed=vel.length()
   const tgtSpeed=target.length()
 
-  // F2: Movie-Style Airbrake Stop (crisp retro-thruster deceleration)
-  if(airbraking&&curSpeed>2){
-    const brakeRate=curSpeed>55?6.8:9.2
+  // F2: Airbrake Stop — auto-flap bleed decelerates smoothly and takes progressively longer at higher speeds.
+  if(airbraking&&curSpeed>0){
+    const brakeRate=computeAirbrakeRate(curSpeed,autoAirbraking&&tgtSpeed<.05)
     const bleed=Math.exp(-dt*brakeRate)
     vel.multiplyScalar(bleed)
     if(tgtSpeed>1)vel.lerp(target,1-Math.exp(-dt*3.4))
+    else if(vel.length()<=.45)vel.setScalar(0)
     if(vel.length()>cap)vel.setLength(cap)
     return vel
   }
@@ -201,3 +220,129 @@ export function computeFlightCameraModifiers({
 
   return {fovBoost,distLag,turnLead,rollBoost,lowAltRush,proximityRush}
 }
+
+export const BOOST_LOCKOUT_SECONDS=3.0
+
+/**
+ * Pure boost energy & depleted lockout step.
+ * When boost energy runs out (<= 0.015), locks boost for 3.0 seconds so
+ * thrusters renew themselves before allowing another Mach afterburner surge.
+ */
+export function stepBoostEnergy({
+  power=1,
+  boostCooldown=0,
+  lockedOut=false,
+  fast=false,
+  flying=false,
+  airbraking=false,
+  diving=false,
+  dash=false,
+  dt=0,
+  chargeRate=.165,
+  rechargeMult=1
+}={}){
+  let nextCooldown=Math.max(0,boostCooldown-dt)
+  let nextLocked=nextCooldown>0
+  const attemptingBoost=fast&&flying&&!airbraking&&!diving
+  if(!nextLocked&&attemptingBoost&&power<=.015){
+    nextCooldown=BOOST_LOCKOUT_SECONDS
+    nextLocked=true
+  }
+  const burning=flying&&((fast&&!nextLocked&&power>.015&&!airbraking)||dash)&&!diving
+  const nextPower=clamp(power+(burning?-chargeRate*.92:.28*rechargeMult)*dt,0,1)
+  if(!nextLocked&&burning&&nextPower<=.015){
+    nextCooldown=BOOST_LOCKOUT_SECONDS
+    nextLocked=true
+  }
+  return {
+    power:nextPower,
+    boostCooldown:nextCooldown,
+    lockedOut:nextLocked,
+    burning,
+    justLockedOut:!lockedOut&&nextLocked
+  }
+}
+
+export const AUTO_AIRBRAKE_SPEED_THRESHOLD=20
+export const AUTO_AIRBRAKE_STOP_SPEED=.45
+
+/**
+ * Pure auto-airbrake state step:
+ * After the player speeds up in flight and releases all movement/boost/action inputs,
+ * latches Airbrake Stop active until speed reaches 0 (or the player provides a new input).
+ */
+export function stepAutoAirbrake({
+  wasSpeeding=false,
+  autoAirbraking=false,
+  flying=false,
+  diving=false,
+  speed=0,
+  burning=false,
+  anyInput=false,
+  speedThreshold=AUTO_AIRBRAKE_SPEED_THRESHOLD,
+  stopThreshold=AUTO_AIRBRAKE_STOP_SPEED
+}={}){
+  if(!flying||diving){
+    return {wasSpeeding:false,autoAirbraking:false,reachedZero:false}
+  }
+  if(anyInput){
+    return {
+      wasSpeeding:wasSpeeding||burning||speed>=speedThreshold,
+      autoAirbraking:false,
+      reachedZero:false
+    }
+  }
+  if(autoAirbraking){
+    if(speed<=stopThreshold){
+      return {wasSpeeding:false,autoAirbraking:false,reachedZero:true}
+    }
+    return {wasSpeeding:false,autoAirbraking:true,reachedZero:false}
+  }
+  if(wasSpeeding&&speed>stopThreshold){
+    return {wasSpeeding:false,autoAirbraking:true,reachedZero:false}
+  }
+  return {
+    wasSpeeding:speed>stopThreshold?wasSpeeding:false,
+    autoAirbraking:false,
+    reachedZero:false
+  }
+}
+
+export const CORKSCREW_COMBO_WINDOW_MS=325
+
+/**
+ * Detects an A+D or D+A combination (simultaneous hold OR rapid sequential A->D / D->A)
+ * during normal or boosted flight to trigger the Corkscrew maneuver.
+ */
+export function detectCorkscrewCombo({
+  key='',
+  repeat=false,
+  pressedA=false,
+  pressedD=false,
+  lastTapKey='',
+  lastTapTime=-1e6,
+  now=0,
+  windowMs=CORKSCREW_COMBO_WINDOW_MS
+}={}){
+  if(repeat||(key!=='KeyA'&&key!=='KeyD')){
+    return {trigger:false,side:0,lastTapKey,lastTapTime}
+  }
+  const opposite=key==='KeyD'?'KeyA':'KeyD'
+  const oppositeHeld=key==='KeyD'?pressedA:pressedD
+  const oppositeTapped=lastTapKey===opposite&&(now-lastTapTime)<=windowMs
+  if(oppositeHeld||oppositeTapped){
+    return {
+      trigger:true,
+      side:key==='KeyD'?1:-1,
+      lastTapKey:'',
+      lastTapTime:-1e6
+    }
+  }
+  return {
+    trigger:false,
+    side:0,
+    lastTapKey:key,
+    lastTapTime:now
+  }
+}
+

@@ -145,7 +145,7 @@ test('resolveCrosshairBarrageTarget converges on crosshair ray without downward 
 
   // Case 2: foe behind/aside should be ignored; foe right under crosshair gets locked
   const offAxisFoe = {pos: [80, 40, 140]}
-  const onCrosshairFoe = {pos: [camPos.x + camDir.x * 80, camPos.y + camDir.y * 80 - 1.05, camPos.z + camDir.z * 80]}
+  const onCrosshairFoe = {pos: [camPos.x + camDir.x * 42, camPos.y + camDir.y * 42 - 1.05, camPos.z + camDir.z * 42]}
   const picked = resolveCrosshairBarrageTarget({
     origin, camPos, camDir, lateral,
     foes: [offAxisFoe, onCrosshairFoe],

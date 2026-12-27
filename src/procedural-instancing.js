@@ -97,7 +97,6 @@ export function generateArcticPlacements({
 
 export function generateCityIslandPlacements({
   phX=52,phZ=0,
-  rxX=780,rxZ=580,
   buoyCount=44,
   solarCount=72,
   stanchionCount=64,
@@ -109,50 +108,31 @@ export function generateCityIslandPlacements({
   const stanchions=[]
   const motes=[]
 
-  // Floating navigation buoys ringing Stark Island & Roxxon Platform
-  for(let i=0;i<buoyCount;i++){
-    const onRoxxon=i>=buoyCount/2
-    const local=onRoxxon?i-buoyCount/2:i
-    const n=buoyCount/2
-    const a=(local/n)*Math.PI*2
-    const rx=onRoxxon?64:44
-    const rz=onRoxxon?58:44
-    const cx=onRoxxon?rxX:phX
-    const cz=onRoxxon?rxZ:phZ
+  // Floating navigation buoys ringing Stark Island
+  const starkBuoys=Math.max(1,Math.floor(buoyCount/2))
+  for(let i=0;i<starkBuoys;i++){
+    const a=(i/starkBuoys)*Math.PI*2
     buoys.push({
-      x:cx+Math.cos(a)*rx,
+      x:phX+Math.cos(a)*44,
       y:-4.85,
-      z:cz+Math.sin(a)*rz,
+      z:phZ+Math.sin(a)*44,
       phase:rand()*Math.PI*2,
-      roxxon:onRoxxon
+      roxxon:false
     })
   }
 
-  // Rooftop/island solar collector arrays flanking Stark Plaza edge & Roxxon deck
-  for(let i=0;i<solarCount;i++){
-    const isRoxxon=i>=24
-    if(!isRoxxon){
-      const side=i<12?-1:1
-      const idx=i%12
-      solar.push({
-        x:phX+side*(27.5+(idx%2)*2.1),
-        y:1.25,
-        z:phZ-18+Math.floor(idx/2)*6.2,
-        yaw:side<0?Math.PI*.5:-Math.PI*.5,
-        scale:1.0
-      })
-    }else{
-      const idx=i-24
-      const row=Math.floor(idx/8)
-      const col=idx%8
-      solar.push({
-        x:rxX-36+col*10.2,
-        y:2.05,
-        z:rxZ+34+(row%2)*3.8+(row>=2?-72:0),
-        yaw:0,
-        scale:1.15
-      })
-    }
+  // Rooftop/island solar collector arrays flanking Stark Plaza edge
+  const starkSolar=Math.min(24,solarCount)
+  for(let i=0;i<starkSolar;i++){
+    const side=i<12?-1:1
+    const idx=i%12
+    solar.push({
+      x:phX+side*(27.5+(idx%2)*2.1),
+      y:1.25,
+      z:phZ-18+Math.floor(idx/2)*6.2,
+      yaw:side<0?Math.PI*.5:-Math.PI*.5,
+      scale:1.0
+    })
   }
 
   // Perimeter plaza & dock safety stanchions (single instanced batch)
@@ -189,7 +169,7 @@ export function generateCityIslandPlacements({
 export function buildProceduralInstancing({
   arcticMapGroup,cityGroup,
   arcticTerrainHeight,
-  phX=52,phZ=0,rxX=780,rxZ=580,
+  phX=52,phZ=0,
   materials={}
 }={}){
   const dummy=new T.Object3D()
@@ -304,12 +284,12 @@ export function buildProceduralInstancing({
     arcticMapGroup.add(posts,caps)
   }
 
-  // ----- MANHATTAN / STARK ISLAND / ROXXON INSTANCED PROPS -----
-  const cityData=generateCityIslandPlacements({phX,phZ,rxX,rxZ})
+  // ----- MANHATTAN / STARK ISLAND INSTANCED PROPS -----
+  const cityData=generateCityIslandPlacements({phX,phZ})
   let moteMesh=null
   let buoyBase=null,buoyLamp=null
   if(cityGroup){
-    // 1. Floating navigation buoys around Stark Island & Roxxon Platform
+    // 1. Floating navigation buoys around Stark Island
     const bn=cityData.buoys.length
     const bGeo=new T.CylinderGeometry(.55,.85,1.2,8);bGeo.translate(0,.4,0)
     const lGeo=new T.SphereGeometry(.32,8,6);lGeo.translate(0,1.55,0)
@@ -333,7 +313,7 @@ export function buildProceduralInstancing({
     buoyBase.frustumCulled=false;buoyLamp.frustumCulled=false
     cityGroup.add(buoyBase,buoyLamp)
 
-    // 2. Solar collector panels on Stark Plaza & Roxxon deck
+    // 2. Solar collector panels on Stark Plaza
     const sn=cityData.solar.length
     const panelGeo=new T.BoxGeometry(2.8,.12,1.9);panelGeo.rotateX(-0.34);panelGeo.translate(0,.7,0)
     const panelMat=new T.MeshPhysicalMaterial({color:0x102845,metalness:.82,roughness:.16,clearcoat:.9,clearcoatRoughness:.08})

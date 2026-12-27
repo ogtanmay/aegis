@@ -3,6 +3,7 @@ import {patrolKit} from './people21.js'
 import {readUnit} from './fleet33-loader.js'
 import {buildUnit} from './fleet33-models.js'
 import {polish} from './titanSurface.js'
+import {createIronMongerModel} from './iron-monger-model.js'
 
 const V=T.Vector3,{sin,cos,PI,max,min,hypot,acos,atan2}=Math
 const clip=(x,a=0,b=1)=>max(a,min(b,x))
@@ -511,13 +512,16 @@ export function createBossSystem(scene,{
     skel.chest.add(coreGroup)
 
     let gatlingRotor=null
+    let mongerGlb=null
+    const mongerProcProps=[]
     if(isMonger){
+      mongerGlb=createIronMongerModel(skel)
       for(const s of [-1,1]){
         const piston=new T.Mesh(new T.CylinderGeometry(.032,.038,.32,10),trimMat)
         piston.position.set(s*.21,.44,-.06);piston.rotation.z=-s*.35
-        skel.chest.add(piston)
+        skel.chest.add(piston);mongerProcProps.push(piston)
         const pack=new T.Mesh(new T.CylinderGeometry(.085,.105,.46,12),armorMat)
-        pack.position.set(s*.15,.25,-.22);skel.chest.add(pack)
+        pack.position.set(s*.15,.25,-.22);skel.chest.add(pack);mongerProcProps.push(pack)
         const plume=new T.Mesh(new T.ConeGeometry(.078,.48,12,1,true),plumeMat)
         plume.rotation.x=PI;plume.position.set(s*.15,-.08,-.23)
         skel.chest.add(plume);plumes.push(plume)
@@ -538,11 +542,12 @@ export function createBossSystem(scene,{
       const muzzle=new T.Mesh(new T.TorusGeometry(.044,.009,6,16),glowMat)
       muzzle.position.z=.44;gatlingRotor.add(muzzle)
       gunMount.add(gatlingRotor)
-      skel.arms[1].elbow.add(gunMount)
+      skel.arms[1].elbow.add(gunMount);mongerProcProps.push(gunMount)
 
       const pod=new T.Mesh(new T.CylinderGeometry(.068,.075,.28,6),armorMat)
       pod.rotation.x=PI/2;pod.position.set(.065,-.14,.06)
-      skel.arms[0].elbow.add(pod)
+      skel.arms[0].elbow.add(pod);mongerProcProps.push(pod)
+      mongerProcProps.push(coreGroup)
     }
 
     const whips=[]
@@ -703,7 +708,7 @@ export function createBossSystem(scene,{
     g.add(telegraph)
 
     return {
-      group:g,skel,gatlingRotor,plumeMat,plumes,glowMat,
+      group:g,skel,gatlingRotor,mongerGlb,mongerProcProps,plumeMat,plumes,glowMat,
       whips:whips.map(w=>w.holder),whipDrivers:whips,whipMat,
       escorts,weakpoints,barrier,barrierMat,telegraph,telegraphMat
     }
@@ -753,6 +758,7 @@ export function createBossSystem(scene,{
 
   function clear(){
     if(boss){
+      boss.rig.mongerGlb?.dispose?.()
       if(boss.reactorDrainActive)onBossEffect?.('reactor_drain',{active:false})
       if(ultronRelays.length)onBossEffect?.('ultron_hijack',{active:false})
       root.remove(boss.rig.group)
@@ -1077,6 +1083,19 @@ export function createBossSystem(scene,{
     rig.plumeMat.uniforms.power.value=air?1.15:(slamU>0||b.phase===2?.95:.42)
     for(const w of rig.whipDrivers)w.updateCurve(time,max(slamU,strike))
     if(rig.whipMat)rig.whipMat.uniforms.clock.value=time
+    if(rig.mongerGlb){
+      const glbLive=rig.mongerGlb.update(dt,{
+        phase:b.phase,
+        strikeTimer:b.strikeTimer,
+        telegraphTimer:b.telegraphTimer,
+        flash:b.flash,
+        time
+      })
+      if(bodyMesh)bodyMesh.visible=!glbLive
+      if(rig.mongerProcProps){
+        for(const p of rig.mongerProcProps)p.visible=!glbLive
+      }
+    }
     rig.group.updateMatrixWorld(true)
   }
 
@@ -1333,6 +1352,13 @@ export function createBossSystem(scene,{
         }else if(def.id==='whiplash'){
           fx?.shot?.(attackFrom,attackTo,true)
           fx?.wave?.(attackFrom,6.5)
+        }else if(def.id==='iron_monger'&&rig.mongerGlb?.isReady?.()){
+          const muzzles=rig.mongerGlb.getMuzzlePositions(attackFrom)
+          for(let mi=0;mi<muzzles.length;mi++){
+            const mPos=muzzles[mi]
+            fx?.shot?.(mPos,attackTo,boss.phase===2||mi>=2)
+            fx?.flash?.(mPos,def.color,mi>=2?1.65:1.2,.09)
+          }
         }else{
           fx?.shot?.(attackFrom,attackTo,def.id==='crimson_dynamo'||def.id==='ultron'||boss.phase===2)
         }

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {streetKit} from './people21.js'
 import {assemblyDuration} from './assembly.js'
 import {TONY_OUTFITS,resolveTonyOutfit,cycleTonyOutfit,loadTonyOutfitId,saveTonyOutfitId} from './stark-outfits.js'
+import {createTonyNewOutfitModel} from './tony-new-outfit-model.js'
 
 const {sin,cos,min,max,sqrt,PI}=Math
 const TAU=2*PI,clamp=(x,a,b)=>max(a,min(b,x))
@@ -474,8 +475,20 @@ export function createTonyNpc(parent,initialOutfitId){
     shoes:0x17181f,accent:0x111620,bag:0x1c222e,look:1.2
   }
   const wardrobeProxy={...p}
+  const glbOutfit=createTonyNewOutfitModel(group)
   let currentOutfit=TONY_OUTFITS[0]
   let lastPoseArgs={}
+
+  function syncGlbVisibility(){
+    const glbLive=!!(currentOutfit?.isGlbOutfit&&glbOutfit.isActiveAndReady())
+    for(const m of meshes)m.visible=!glbLive
+    arcAnchor.visible=!glbLive
+    headAnchor.visible=!glbLive
+    for(const a of upperAnchors)a.visible=!glbLive
+    for(const a of wristAnchors)a.visible=!glbLive
+    glbOutfit.root.visible=glbLive
+    return glbLive
+  }
 
   const accessoryMap={
     sabbathGraphic:[sabbathGroup],
@@ -532,6 +545,8 @@ export function createTonyNpc(parent,initialOutfitId){
       const on=activeSet.has(key)
       for(const item of list)item.visible=on
     }
+    glbOutfit.setActive(!!o.isGlbOutfit)
+    syncGlbVisibility()
     return currentOutfit
   }
 
@@ -564,6 +579,10 @@ export function createTonyNpc(parent,initialOutfitId){
 
   function pose({phase=0,weight=0,run=0,time=0,bodyYaw=PI,lookYaw=0,lookPitch=0,turnRate=0,callArm=0}={}){
     lastPoseArgs={phase,weight,run,time,bodyYaw,lookYaw,lookPitch,turnRate,callArm}
+    if(syncGlbVisibility()){
+      glbOutfit.pose(lastPoseArgs)
+      return
+    }
     for(const m of meshes)m.count=0
     const {coat,upperArm,forearm,skin,handColor,hair,pants,width}=p
     const handTint=handColor??skin
@@ -696,7 +715,7 @@ export function createTonyNpc(parent,initialOutfitId){
   applyOutfit(initialOutfitId??loadTonyOutfitId())
   pose()
   return {
-    group,pose,setOutfit,
+    group,pose,setOutfit,glbOutfit,
     get outfit(){return currentOutfit},
     fitted:!!fitted
   }

@@ -1719,12 +1719,19 @@ export function createHero(scene) {
   const motion=makeMotion(rig);
   const rivalsEndgame=createRivalsEndgameModel(rig);
   let suit=-1,latch=0,auxiliary,baseArmorHidden=false;
-  function syncBaseArmorVisibility(hide){
-    if(baseArmorHidden===hide)return;
-    baseArmorHidden=hide;
+  const isDescendantOf=(obj,ancestor)=>{
+    for(let p=obj;p;p=p.parent)if(p===ancestor)return true;
+    return false;
+  };
+  function syncBaseArmorVisibility(hideArmor){
+    if(baseArmorHidden===hideArmor)return;
+    baseArmorHidden=hideArmor;
     rig.pivot.traverse(o=>{
-      if(!o.isMesh||o===rivalsEndgame.wrapper)return;
-      if(o.material===armor.material)o.visible=!hide;
+      if(!o.isMesh)return;
+      if(isDescendantOf(o,rivalsEndgame.wrapper))return;
+      if(o.material===armor.material){
+        o.visible=!hideArmor;
+      }
     });
   }
   function setSuit(i){

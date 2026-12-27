@@ -11,7 +11,8 @@ import {
   computeFloatingGunMotion,
   computeRetargetLocalQuat,
   computeRivalsWeaponVisibility,
-  extractAxialTwistAngle
+  extractAxialTwistAngle,
+  transformWrapperOffsetToParentLocal
 } from './rivals-endgame-rig.js'
 
 const CACHE_NAME = 'aegis-assets-v1'
@@ -106,6 +107,9 @@ export function createRivalsEndgameModel(rig) {
   const _handRelDelta = new THREE.Quaternion()
   const _twistQ = new THREE.Quaternion()
   const _showcaseEuler = new THREE.Euler()
+  const _invWrapperWorldQ = new THREE.Quaternion()
+  const _gunParentInWrapperQ = new THREE.Quaternion()
+  const _gunLocalOffset = new THREE.Vector3()
 
   function upgradeMaterials(root) {
     const seen = new Set()
@@ -313,6 +317,10 @@ export function createRivalsEndgameModel(rig) {
       for (const chain of forearmTwists) {
         for (const tb of chain.twistBones) tb.bone.quaternion.copy(tb.restLocalQ)
       }
+      for (const g of gunBones) {
+        g.bone.position.copy(g.restPos)
+        g.bone.quaternion.copy(g.restQuat)
+      }
       wrapper.updateMatrixWorld(true)
       return true
     }
@@ -357,23 +365,46 @@ export function createRivalsEndgameModel(rig) {
     }
 
     // 3. Animate dorsal Floating Guns during Armor Overdrive / Micro-Missile Barrage
-    if (vis.floatingGuns && gunBones.length) {
-      for (const g of gunBones) {
-        const motion = computeFloatingGunMotion({
-          time: t,
-          overdrivePose: state.rivalsOverdrive || 0,
-          pulsePose: state.rivalsPulse || 0,
-          missilePose: state.rivalsMissiles || 0,
-          side: g.side
-        })
-        g.bone.position.set(
-          g.restPos.x + motion.x,
-          g.restPos.y + motion.y,
-          g.restPos.z + motion.z
-        )
-        _tmpQuat.setFromEuler(_showcaseEuler.set(motion.pitchX, 0, 0))
-        g.bone.quaternion.copy(g.restQuat).multiply(_tmpQuat)
-        g.bone.updateMatrixWorld(true)
+    if (gunBones.length) {
+      if (vis.floatingGuns) {
+        wrapper.getWorldQuaternion(_invWrapperWorldQ).invert()
+        for (const g of gunBones) {
+          const motion = computeFloatingGunMotion({
+            time: t,
+            overdrivePose: state.rivalsOverdrive || 0,
+            pulsePose: state.rivalsPulse || 0,
+            missilePose: state.rivalsMissiles || 0,
+            side: g.side
+          })
+          // Map lateral flare (X), vertical bob (Y), and recoil (Z) from wrapper space
+          // into spine_04_09's rotated UE5 local space.
+          if (g.bone.parent) {
+            g.bone.parent.getWorldQuaternion(_parentWorldQ)
+            _gunParentInWrapperQ.copy(_invWrapperWorldQ).multiply(_parentWorldQ).normalize()
+            // Raw GLB wrapper space has +X = left, -X = right, +Y = up, +Z = forward.
+            transformWrapperOffsetToParentLocal(
+              { x: -motion.x, y: motion.y, z: motion.z },
+              _gunParentInWrapperQ,
+              _gunLocalOffset
+            )
+          } else {
+            _gunLocalOffset.set(-motion.x, motion.y, motion.z)
+          }
+          g.bone.position.set(
+            g.restPos.x + _gunLocalOffset.x,
+            g.restPos.y + _gunLocalOffset.y,
+            g.restPos.z + _gunLocalOffset.z
+          )
+          _tmpQuat.setFromEuler(_showcaseEuler.set(motion.pitchX, 0, 0))
+          g.bone.quaternion.copy(g.restQuat).multiply(_tmpQuat)
+          g.bone.updateMatrixWorld(true)
+        }
+      } else {
+        for (const g of gunBones) {
+          g.bone.position.copy(g.restPos)
+          g.bone.quaternion.copy(g.restQuat)
+          g.bone.updateMatrixWorld(true)
+        }
       }
     }
 

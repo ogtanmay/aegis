@@ -76,3 +76,21 @@ export function shouldBlockDirectEnterSkill({
   if (code !== 'Enter' || ctrlKey || altKey || metaKey) return false
   return !canBoardPier && !canEnterF1
 }
+
+export const MISSILE_WHEEL_SKILL_IDS = new Set(['salvo', 'rv_missiles', 'rockets'])
+
+/**
+ * Only allow four-quadrant hold-to-paint missiles on [F] when the player actually
+ * has the Shoulder Salvo ('salvo') missile skill selected on the Skill Wheel.
+ * Any other chosen skill (Unibeam, Shield, Shock, Fire Jets, etc.) executes
+ * directly via skillWheel.triggerActive() and must never fire missiles.
+ */
+export function shouldUseMissilePaintOnF({
+  quadControls = false,
+  activeSkillId = '',
+  skillWheelOpen = false
+} = {}) {
+  if (skillWheelOpen || !quadControls) return false
+  return activeSkillId === 'salvo'
+}
+

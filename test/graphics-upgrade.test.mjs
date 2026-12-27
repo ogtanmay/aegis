@@ -95,9 +95,9 @@ test('Procedural instancing generators respect clear zones and ground placements
     assert.ok(Math.abs(t.y-arcticTerrainHeight(t.x,t.z))<1e-6,'tree grounded on terrain')
   }
 
-  const city=generateCityIslandPlacements({phX:52,phZ:0,rxX:780,rxZ:580})
-  assert.equal(city.buoys.length,44)
-  assert.equal(city.solar.length,72)
+  const city=generateCityIslandPlacements({phX:52,phZ:0})
+  assert.equal(city.buoys.length,22)
+  assert.equal(city.solar.length,24)
   assert.equal(city.motes.length,180)
   // South plaza entrance opening stays unobstructed
   const blockingSouth=city.stanchions.filter(s=>s.z>30&&Math.abs(s.x-52)<12)
@@ -111,8 +111,8 @@ test('World expansion constructs instancing, reflectors, and PBR materials safel
   assert.equal(typeof scene.userData.updatePlanarReflectors,'function')
   const stats=exp.instancing.stats()
   assert.equal(stats.arcticTrees,240)
-  assert.equal(stats.buoys,44)
-  assert.equal(stats.solar,72)
+  assert.equal(stats.buoys,22)
+  assert.equal(stats.solar,24)
   assert.equal(stats.motes,180)
   const refStats=exp.reflectors()
   assert.equal(refStats.count,4,'2 plaza pools + 1 penthouse floor + 1 arctic lake')

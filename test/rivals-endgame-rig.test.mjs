@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Euler, Quaternion, Vector3, Scene } from 'three'
+import { Euler, Matrix4, Quaternion, Vector3, Scene } from 'three'
 import {
   RIVALS_BONE_MAP,
   RIVALS_FOREARM_TWIST_MAP,
@@ -10,7 +10,8 @@ import {
   computeFloatingGunMotion,
   computeRetargetLocalQuat,
   computeRivalsWeaponVisibility,
-  extractAxialTwistAngle
+  extractAxialTwistAngle,
+  transformWrapperOffsetToParentLocal
 } from '../src/rivals-endgame-rig.js'
 import { suits, finishes } from '../src/suits.js'
 import { createHero } from '../src/hero.js'
@@ -148,6 +149,21 @@ test('computeFloatingGunMotion flares outward and recoils during missiles/overdr
   const active = computeFloatingGunMotion({ time: 1, overdrivePose: 1, missilePose: 1, side: 1 })
   assert.ok(active.x > 0.05)
   assert.ok(active.z < -0.04)
+
+  // Verify spine_04_09 rotated UE5 axes (X=up, Y=back, Z=right) transform back to exact wrapper displacement
+  const spineMat = new Quaternion().setFromRotationMatrix(
+    new Matrix4().set(
+      0, 0, -1, 0,
+      1, 0,  0, 0,
+      0, -1, 0, 0,
+      0, 0,  0, 1
+    )
+  )
+  const local = transformWrapperOffsetToParentLocal({ x: 0.07, y: 0.03, z: -0.095 }, spineMat, new Vector3())
+  const roundtrip = local.clone().applyQuaternion(spineMat)
+  assert.ok(Math.abs(roundtrip.x - 0.07) < 1e-5)
+  assert.ok(Math.abs(roundtrip.y - 0.03) < 1e-5)
+  assert.ok(Math.abs(roundtrip.z + 0.095) < 1e-5)
 })
 
 test('createHero equips Mark 86 cleanly in Node without DOM/fetch errors', () => {

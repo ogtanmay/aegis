@@ -178,6 +178,36 @@ export const TONY_OUTFITS=[
     arcVisible:true,
     arcColor:0x84f3ff,
     accessories:['tacticalRig','diyGauntlet']
+  },
+  {
+    id:'all_new_outfit',
+    name:'all new outfit',
+    shortName:'all new outfit',
+    era:'Custom GLB',
+    summary:'High-detail Tony Stark suit GLB with articulated walk, sprint & beckon animations',
+    hairStyle:0,
+    wardrobeStyle:0,
+    glasses:false,
+    glassesLens:0x2b3d54,
+    glassesRim:0x232830,
+    glassesTint:false,
+    look:1.2,
+    coat:0x1b222f,
+    upperArm:0x1b222f,
+    forearm:0x1b222f,
+    pants:0x1d2330,
+    shoes:0x17181f,
+    accent:0x111620,
+    bag:0x1c222e,
+    skin:0xd9a17f,
+    handColor:null,
+    hair:0x1a1412,
+    arcShape:'circle',
+    arcScale:1,
+    arcVisible:false,
+    arcColor:0x84f3ff,
+    accessories:[],
+    isGlbOutfit:true
   }
 ]
 

@@ -230,3 +230,23 @@ export function computeFloatingGunMotion({
   const pitchX = -0.14 * MathUtils.clamp(missilePose, 0, 1) + 0.05 * Math.cos(time * 3.1 + side) * active
   return { x: flareX, y: bobY, z: recoilZ, pitchX }
 }
+
+const _invParentOffsetQ = new Quaternion()
+
+/**
+ * Converts a wrapper-space offset vector ({ x: lateral, y: up, z: forward })
+ * into a bone's parent local space so dorsal Floating Guns flare outward,
+ * bob vertically, and recoil backward along the true suit axes even though
+ * UE5 spine_04_09 has rotated local axes (X=up, Y=back, Z=right).
+ */
+export function transformWrapperOffsetToParentLocal(
+  offset,
+  parentInWrapperQ,
+  out = new Vector3()
+) {
+  out.set(offset?.x || 0, offset?.y || 0, offset?.z || 0)
+  if (!parentInWrapperQ) return out
+  _invParentOffsetQ.copy(parentInWrapperQ).invert()
+  return out.applyQuaternion(_invParentOffsetQ)
+}
+

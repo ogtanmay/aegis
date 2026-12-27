@@ -15,7 +15,6 @@ const V=T.Vector3,{sin,cos,PI,hypot,max,min}=Math
 
 export const WORLD_LANDMARKS={
   penthouse:{x:52,y:156,z:0,deckRadius:19,balconyZ:19,runwayEndZ:23},
-  roxxon:{x:780,y:2,z:580,radius:85},
   arctic:{x:0,y:8,z:0,radius:520},
   stratosphere:{altMin:260,satelliteY:420},
   turbine:{x:-120,y:178,z:-240,radius:28}
@@ -31,10 +30,6 @@ export function biomeAt(pos,activeMap='city'){
   }
   if(pos.y>=WORLD_LANDMARKS.stratosphere.altMin){
     return {id:'stratosphere',label:'STRATOSPHERE · ORBITAL EDGE'}
-  }
-  const rd=hypot(pos.x-WORLD_LANDMARKS.roxxon.x,pos.z-WORLD_LANDMARKS.roxxon.z)
-  if(rd<WORLD_LANDMARKS.roxxon.radius+30){
-    return {id:'roxxon',label:'ROXXON ENERGY REFINERY'}
   }
   const pd=hypot(pos.x-WORLD_LANDMARKS.penthouse.x,pos.z-WORLD_LANDMARKS.penthouse.z)
   if(pd<WORLD_LANDMARKS.penthouse.deckRadius+10&&pos.y>WORLD_LANDMARKS.penthouse.y-10){
@@ -90,9 +85,6 @@ export function worldExpansionGroundAt(x,z,y=0,activeMap='city'){
   if(Math.abs(x-ph.x)<32&&Math.abs(z-ph.z)<32){
     return 1.2
   }
-  // Roxxon Coastal Refinery concrete apron (relocated far offshore!)
-  const rx=WORLD_LANDMARKS.roxxon
-  if(hypot(x-rx.x,z-rx.z)<52)return 2
   return null
 }
 
@@ -190,7 +182,7 @@ function makeStarkScreenTexture(){
 }
 
 export function createWorldExpansion(scene,{
-  fx,sound,notify,voice,hitPlayer,statue,onEnterArctic,onStratosphere,onBalconyJump,onRoxxonClear
+  fx,sound,notify,voice,hitPlayer,statue,onEnterArctic,onStratosphere,onBalconyJump
 }={}){
   const root=new T.Group()
   root.name='AEGIS Global World Expansion'
@@ -1127,71 +1119,7 @@ export function createWorldExpansion(scene,{
   tower.add(penthouse)
   cityGroup.add(tower)
 
-  // =========================================================================
-  // 2. ROXXON ENERGY COMPLEX & COASTAL REFINERY (4 turrets + Power Core + Destructible Buildings)
-  // =========================================================================
-  const rx=WORLD_LANDMARKS.roxxon
-  const roxxon=new T.Group()
-  roxxon.position.set(rx.x,rx.y,rx.z)
-
-  const pad=new T.Mesh(new T.CylinderGeometry(52,54,2.4,24),darkMetal)
-  pad.position.y=-1.2
-  const hqGrp=new T.Group()
-  const hq=new T.Mesh(new T.BoxGeometry(26,38,22),steel)
-  hq.position.set(0,19,-14)
-  const roxxonBand=new T.Mesh(new T.BoxGeometry(26.6,2.2,22.6),redGlow)
-  roxxonBand.position.set(0,34,-14)
-  hqGrp.add(hq,roxxonBand)
-  roxxon.add(hqGrp)
-  addPart({id:'roxxon_hq',mesh:hqGrp,cx:rx.x,cy:rx.y+19,cz:rx.z-14,sx:26,sy:38,sz:22,hp:165,color:0x607084})
-  for(const sx of [-24,-15,18,27]){
-    const siloGrp=new T.Group()
-    const silo=new T.Mesh(new T.CylinderGeometry(4.2,4.4,16,14),steel)
-    silo.position.set(sx,8,10)
-    const ring=new T.Mesh(new T.TorusGeometry(4.35,.22,6,16),amberGlow)
-    ring.rotation.x=PI/2;ring.position.set(sx,13.5,10)
-    siloGrp.add(silo,ring)
-    roxxon.add(siloGrp)
-    addPart({id:`roxxon_silo_${sx}`,mesh:siloGrp,cx:rx.x+sx,cy:rx.y+8,cz:rx.z+10,sx:8.8,sy:16,sz:8.8,hp:85,color:0x607084})
-  }
-  const radarMast=new T.Group()
-  radarMast.position.set(0,41,-14)
-  const dish=new T.Mesh(new T.ConeGeometry(4.8,2.2,14,1,true),steel)
-  dish.rotation.x=PI/3
-  radarMast.add(dish)
-  addPart({id:'roxxon_radar',mesh:radarMast,cx:rx.x,cy:rx.y+41,cz:rx.z-14,sx:8,sy:5,sz:8,hp:55,color:0x9eb0c4})
-
-  const corePos=new V(rx.x,rx.y+6.5,rx.z+12)
-  const coreCage=new T.Mesh(new T.OctahedronGeometry(4.2,1),redGlow)
-  coreCage.position.set(0,6.5,12)
-  const coreRing=new T.Mesh(new T.TorusGeometry(5.6,.3,8,24),amberGlow)
-  coreRing.position.set(0,6.5,12)
-  roxxon.add(pad,radarMast,coreCage,coreRing)
-
-  const turrets=[]
-  const turretOffsets=[[-30,10,-26],[30,10,-26],[-32,8,24],[32,8,24]]
-  for(let i=0;i<turretOffsets.length;i++){
-    const [tx,ty,tz]=turretOffsets[i]
-    const tg=new T.Group()
-    tg.position.set(tx,ty,tz)
-    const base=new T.Mesh(new T.CylinderGeometry(2.1,2.6,3.4,10),darkMetal)
-    const head=new T.Mesh(new T.BoxGeometry(2.4,1.6,3.2),steel)
-    head.position.y=2.2
-    const barrel=new T.Mesh(new T.CylinderGeometry(.22,.22,3.4,8),redGlow)
-    barrel.rotation.x=PI/2;barrel.position.set(0,2.2,2.1)
-    tg.add(base,head,barrel)
-    roxxon.add(tg)
-    turrets.push({
-      id:`roxxon_turret_${i}`,
-      mesh:tg,
-      pos:new V(rx.x+tx,rx.y+ty+2.2,rx.z+tz),
-      hp:140,maxHp:140,alive:true,cd:1.2+i*.35,radius:3.2
-    })
-  }
-  const powerCore={
-    pos:corePos,mesh:coreCage,ring:coreRing,hp:360,maxHp:360,alive:true,radius:5.4
-  }
-  cityGroup.add(roxxon)
+  // (Roxxon Energy Complex & Coastal Refinery removed.)
 
   // =========================================================================
   // 3. STANDALONE ARCTIC SNOW OUTPOST MAP (centered at 0,0 — excluded from city!)
@@ -1439,7 +1367,7 @@ export function createWorldExpansion(scene,{
   }
 
   let activeMap='city'
-  let arcticTriggered=false,stratoTriggered=false,roxxonNotified=false
+  let arcticTriggered=false,stratoTriggered=false
   let balconyArmed=false,turbineActive=false,turbineProgress=0
 
   function setActiveMap(mapId){
@@ -1498,13 +1426,12 @@ export function createWorldExpansion(scene,{
       }
       return null
     }
-    if(hypot(x-rx.x,z-rx.z)<52)return 2
     return null
   }
 
   function separate(pos,vel,r=.45){
     if(activeMap!=='city'||!pos)return false
-    if(Math.abs(pos.x-ph.x)>40&&hypot(pos.x-rx.x,pos.z-rx.z)>65)return false
+    if(Math.abs(pos.x-ph.x)>40)return false
     let pushed=false
     for(const b of structParts){
       if(!b.intact)continue
@@ -1532,19 +1459,6 @@ export function createWorldExpansion(scene,{
   function ray(origin,dir,maxDist,r=0){
     if(activeMap!=='city')return null
     let best=null
-    const checkSphere=(center,rad,kind,targetObj)=>{
-      const to=center.clone().sub(origin)
-      const t=to.dot(dir)
-      if(t<0||t>maxDist+rad)return
-      const closest=origin.clone().addScaledVector(dir,max(0,min(maxDist,t)))
-      if(closest.distanceTo(center)>rad+r)return
-      const dist=max(0,t-rad*.5)
-      if(!best||dist<best.distance){
-        best={distance:dist,point:origin.clone().addScaledVector(dir,dist),normal:dir.clone().negate(),worldTarget:targetObj,kind}
-      }
-    }
-    for(const t of turrets){if(t.alive)checkSphere(t.pos,t.radius,'turret',t)}
-    if(powerCore.alive)checkSphere(powerCore.pos,powerCore.radius,'core',powerCore)
     for(const b of structParts){
       if(!b.intact)continue
       const minX=b.minX-r,maxX=b.maxX+r,minY=b.minY-r,maxY=b.maxY+r,minZ=b.minZ-r,maxZ=b.maxZ+r
@@ -1580,36 +1494,9 @@ export function createWorldExpansion(scene,{
   }
 
   function damage(center,radius,amount,dirVec,{structOnly=false}={}){
+    void structOnly
     if(activeMap!=='city'||!center)return 0
     let hits=0
-    if(!structOnly){
-      for(const t of turrets){
-        if(!t.alive)continue
-        if(center.distanceTo(t.pos)<=radius+t.radius){
-          t.hp-=amount;hits++
-          if(t.hp<=0){
-            t.alive=false;t.mesh.visible=false
-            fx?.wave?.(t.pos.clone(),9)
-            fx?.hit?.(t.pos.clone(),new V(0,1,0),1.8)
-            sound?.impact?.(true)
-            notify?.('ROXXON DEFENSE TURRET DESTROYED!',1.2)
-          }
-        }
-      }
-      if(powerCore.alive&&center.distanceTo(powerCore.pos)<=radius+powerCore.radius){
-        powerCore.hp-=amount;hits++
-        if(powerCore.hp<=0){
-          powerCore.alive=false
-          powerCore.mesh.visible=false
-          powerCore.ring.visible=false
-          fx?.wave?.(powerCore.pos.clone(),24)
-          fx?.hit?.(powerCore.pos.clone(),new V(0,1,0),2.8)
-          sound?.impact?.(true)
-          notify?.('ROXXON POWER CORE NEUTRALIZED! Coastal refinery secured!',2.4)
-          onRoxxonClear?.()
-        }
-      }
-    }
     let brokenNow=0
     const rad=max(.6,radius)
     const dmgAmt=max(12,amount>0?amount:radius*9)
@@ -1640,32 +1527,12 @@ export function createWorldExpansion(scene,{
     return hits
   }
 
-  function target(origin,dir,range=150,cone=.55){
-    if(activeMap!=='city')return null
-    let best=null,bestScore=0
-    const consider=(pos)=>{
-      const d=pos.distanceTo(origin)
-      if(d>range||d<1)return
-      const dot=pos.clone().sub(origin).divideScalar(d).dot(dir)
-      if(dot<cone)return
-      const score=dot*(1-d/(range*1.5))
-      if(score>bestScore){bestScore=score;best=pos.clone()}
-    }
-    for(const t of turrets){if(t.alive)consider(t.pos)}
-    if(powerCore.alive)consider(powerCore.pos)
-    return best
+  function target(){
+    return null
   }
 
   function hostiles(){
-    if(activeMap!=='city')return []
-    const out=[]
-    for(const t of turrets){
-      if(t.alive)out.push({pos:[t.pos.x,t.pos.y,t.pos.z],type:'Roxxon Rail Turret',kind:'turret'})
-    }
-    if(powerCore.alive){
-      out.push({pos:[powerCore.pos.x,powerCore.pos.y,powerCore.pos.z],type:'Roxxon Power Core',kind:'capital'})
-    }
-    return out
+    return []
   }
 
   let auroraTick=0
@@ -1706,11 +1573,6 @@ export function createWorldExpansion(scene,{
     for(let ci=0;ci<runwayChevrons.length;ci++){
       const wave=.5+.5*sin(time*5.2-ci*.85)
       runwayChevrons[ci].emissiveIntensity=1.0+wave*2.4
-    }
-    if(activeMap!=='arctic'){
-      radarMast.rotation.y+=dt*.9
-      coreCage.rotation.y-=dt*1.2
-      coreRing.rotation.x=time*1.3
     }
     veronicaSat.rotation.y+=dt*.22
     instancing.update(time,activeMap==='arctic')
@@ -1769,29 +1631,6 @@ export function createWorldExpansion(scene,{
       if(turbineActive){turbineActive=false;turbineGroup.visible=false}
       return
     }
-    // Roxxon Refinery Turret AI (City Patrol mode only)
-    const rDist=hypot(playerPos.x-rx.x,playerPos.z-rx.z)
-    if(rDist<140&&powerCore.alive){
-      if(!roxxonNotified){
-        roxxonNotified=true
-        notify?.('ROXXON ENERGY COMPLEX   /   Destroy 4 Rail Turrets & Power Core!',2.2)
-      }
-      for(const t of turrets){
-        if(!t.alive)continue
-        t.cd-=dt
-        if(t.cd<=0&&playerPos.distanceTo(t.pos)<125){
-          t.cd=1.75
-          const aimTo=playerPos.clone().setY(playerPos.y+1.0)
-          fx?.shot?.(t.pos,aimTo,true)
-          fx?.flash?.(t.pos,0xff3b2f,1.2,.08)
-          sound?.combat?.('hostile')
-          if(Math.random()<.42){
-            const dir=aimTo.clone().sub(t.pos).normalize()
-            hitPlayer?.(9,dir)
-          }
-        }
-      }
-    }
 
     // Meridian Turbine Heroic Rescue Set-Piece (City Patrol mode only)
     if(turbineActive){
@@ -1812,9 +1651,6 @@ export function createWorldExpansion(scene,{
   }
 
   function reset(){
-    for(const t of turrets){t.alive=true;t.hp=t.maxHp;t.mesh.visible=true}
-    powerCore.alive=true;powerCore.hp=powerCore.maxHp
-    powerCore.mesh.visible=true;powerCore.ring.visible=true
     for(const b of structParts){
       b.intact=true;b.hp=b.maxHp;b.mesh.visible=true
     }
@@ -1827,7 +1663,7 @@ export function createWorldExpansion(scene,{
     screenFace.visible=true
     for(const c of debrisChunks)cityGroup.remove(c.mesh)
     debrisChunks.length=0
-    roxxonNotified=false;arcticTriggered=false;stratoTriggered=false
+    arcticTriggered=false;stratoTriggered=false
     turbineActive=false;turbineGroup.visible=false;balconyArmed=false
   }
 
@@ -1916,7 +1752,7 @@ export function createWorldExpansion(scene,{
   // Build GPU-instanced Arctic forest/boulders/crystals/pylons & city harbor buoys/solar/stanchions/motes
   const instancing=buildProceduralInstancing({
     arcticMapGroup,cityGroup,arcticTerrainHeight,
-    phX:ph.x,phZ:ph.z,rxX:rx.x,rxZ:rx.z,
+    phX:ph.x,phZ:ph.z,
     materials:{ice:iceMat}
   })
 
@@ -1957,7 +1793,6 @@ export function createWorldExpansion(scene,{
     get tower(){return tower},
     get penthousePos(){return new V(ph.x,ph.y+.05,ph.z+3.5)},
     get arcticPos(){return new V(0,12,72)},
-    get roxxonPos(){return new V(rx.x,22,rx.z+75)},
     get turbineActive(){return turbineActive}
   }
 }

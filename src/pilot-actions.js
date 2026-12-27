@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {makeIncidents} from './incidents.js'
 import {specials} from './specials.js'
+import {SKILL_TARGET_LOCK_RANGE} from './target-lock.js'
 const V=T.Vector3,down=new V(0,-1,0),up=new V(0,1,0)
 const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp,by=id=>document.getElementById(id)
 const duration={idle:1,pulse:.244,punch:.365,cross:.435,kick:.58,uppercut:.593,parry:.405,somersault:1.04,dodge:.46,backroll:.91,block:.35,hurt:.34,ko:1.04,
@@ -30,7 +31,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
  function sight(cameraOrigin,forward,range){
    const h=aimTrace(cameraOrigin,forward,range)
    if(!(incidents.active||externalFight?.())||h?.enemy||h?.boss||h?.worldTarget)return h
-   const goal=assist(cameraOrigin,forward,46,focused?.89:.974)
+   const goal=assist(cameraOrigin,forward,SKILL_TARGET_LOCK_RANGE,focused?.82:.92)
    if(!goal)return h
    const delta=goal.clone().sub(cameraOrigin),len=delta.length()
    const safe=aimTrace(cameraOrigin,delta.normalize(),len+.3,.06)
@@ -301,7 +302,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
     if(combo.includes(action)&&(intercept||windTime||recoil.lengthSq()))airStrike()
     const nearby=focused||(incidents.active||externalFight?.())&&assist(eye(),heading,11,-1)
     stance=lerp(stance,+!!(nearby||combo.includes(action)||action==='nanoblade'||action==='block'),1-Math.exp(-dt*9))
-    focusPoint=focused?assist(eye(),heading,160,.05):null
+    focusPoint=focused?assist(eye(),heading,SKILL_TARGET_LOCK_RANGE,.05):null
     if((combo.includes(action)||action==='nanoblade')&&target&&phase<.6)focusPoint=target
     if(focusPoint){
        const d=focusPoint.clone().sub(eye())
@@ -402,7 +403,7 @@ export function pilotActions({scene,camera,fx,land,trace,sound,notify,alarm,city
          cargoPos.addScaledVector(heading,phase*.63)
          if(phase>=.42){
             carrying=false;launched=true;flight=0;spin=0
-            const point=assist(eye(),heading,39,.85)??trace(camera.position,heading,90,0,true)?.point
+            const point=assist(eye(),heading,SKILL_TARGET_LOCK_RANGE,.80)??trace(camera.position,heading,90,0,true)?.point
             cargoDir.copy(point?point.clone().sub(cargoPos).normalize():heading).multiplyScalar(44)
             cargoDir.y+=1.17
             fx.wave(cargoPos,2.5);kick(.09,.083)

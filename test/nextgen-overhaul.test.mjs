@@ -155,9 +155,8 @@ test('Global Strike Biomes: Arctic excluded from city, standalone Arctic map, an
   assert.equal(biomeAt(new T.Vector3(0,20,0),'arctic').id,'arctic')
   assert.equal(biomeAt(new T.Vector3(0,300,0),'arctic').id,'stratosphere')
 
-  const rx=WORLD_LANDMARKS.roxxon
-  assert.equal(worldExpansionGroundAt(rx.x,rx.z,5,'city'),2)
-  assert.equal(biomeAt(new T.Vector3(rx.x,15,rx.z),'city').id,'roxxon')
+  assert.equal(WORLD_LANDMARKS.roxxon,undefined,'Roxxon building landmark removed')
+  assert.equal(biomeAt(new T.Vector3(780,15,580),'city').id,'city')
 
   assert.equal(biomeAt(new T.Vector3(0,300,0),'city').id,'stratosphere')
   assert.equal(biomeAt(new T.Vector3(0,40,0),'city').id,'city')
@@ -218,14 +217,13 @@ test('All tactical Shift+Key combinations are rebound to Ctrl+Key',()=>{
   assert.ok(mainSrc.includes("if(k==='KeyV'){e.preventDefault();veronica?.deployOrEject"),'Veronica uses Ctrl+V')
 })
 
-test('Stark Penthouse stations are interactive and Roxxon sits offshore',()=>{
+test('Stark Penthouse stations are interactive and Roxxon building is removed',()=>{
   const scene=new T.Scene()
   const forged={opened:0,healed:0,powered:0,launched:0}
   const wx=createWorldExpansion(scene,{statue:()=>new T.Group()})
-  assert.equal(WORLD_LANDMARKS.roxxon.x,780)
-  assert.equal(WORLD_LANDMARKS.roxxon.y,2)
-  assert.equal(WORLD_LANDMARKS.roxxon.z,580)
-  assert.ok(Math.hypot(WORLD_LANDMARKS.roxxon.x-WORLD_LANDMARKS.penthouse.x,WORLD_LANDMARKS.roxxon.z-WORLD_LANDMARKS.penthouse.z)>800,'Roxxon sits far away from Stark Tower')
+  assert.equal(WORLD_LANDMARKS.roxxon,undefined)
+  assert.equal(wx.roxxonPos,undefined)
+  assert.deepEqual(wx.hostiles(),[])
 
   const holoPos=new T.Vector3(WORLD_LANDMARKS.penthouse.x,WORLD_LANDMARKS.penthouse.y,WORLD_LANDMARKS.penthouse.z-3.5)
   assert.match(wx.prompt(holoPos),/Holo-Table/)
@@ -264,8 +262,8 @@ test('Boost lockout hysteresis, elevated Tony walk, and Arctic car-update guard 
   const mainSrc=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8')
   const preSrc=fs.readFileSync(new URL('../src/prehensile.js',import.meta.url),'utf8')
   assert.ok(mainSrc.includes('ignitionCooldown'),'Boost ignition cooldown guards SFX spam')
-  assert.ok(mainSrc.includes('power<=.015)lockedOut=true'),'Boost locks out when depleted')
-  assert.ok(mainSrc.includes('power>=.25))lockedOut=false'),'Boost unlocks cleanly after recharge')
+  assert.ok(mainSrc.includes('stepBoostEnergy({'),'Boost uses stepBoostEnergy lockout state machine')
+  assert.ok(mainSrc.includes('boostStep.boostCooldown'),'Boost tracks 3-second recharge cooldown')
   assert.ok(mainSrc.includes("if(activeMap==='city'){"),'City/traffic updates skipped outside city map')
   assert.ok(mainSrc.includes('gantry?.root)gantry.root.visible=inCity'),'Gantry hidden outside city map')
   assert.ok(preSrc.includes('onGroundNow=onGround||(pos.y<=floorY+.11&&vel.y<=.15)'),'Tony walk uses elevated floorY')

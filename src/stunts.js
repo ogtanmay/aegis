@@ -1,4 +1,5 @@
 import {Vector3, MathUtils} from 'three'
+import {THRUSTER_MAX_FLIGHT_SPEED} from './flight-feel.js'
 const TAU=2*Math.PI
 const ease=u=>u*u*(3-2*u)
 const sat=x=>MathUtils.clamp(x,0,1)
@@ -25,9 +26,9 @@ export function flightMoves(sound){
      span=2.44
      mode='Vertical loop'
      sound.trick('loop')
-   }else if(key==='KeyV'&&sign){
-     side=sign
-     travel=MathUtils.clamp(speed,13,64)
+   }else if((key==='KeyV'||key==='Corkscrew')&&sign){
+      side=sign
+      travel=MathUtils.clamp(Math.max(speed,v.length()),13,THRUSTER_MAX_FLIGHT_SPEED)
      span=.984
      mode='Corkscrew'
      sound.trick('roll',side)

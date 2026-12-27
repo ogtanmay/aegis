@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {beamFactory,coreFlux,wakes} from './fx32.js'
+import {SKILL_TARGET_LOCK_RANGE} from './target-lock.js'
 
 const V=T.Vector3,clamp=T.MathUtils.clamp
 
@@ -37,9 +38,9 @@ export function resolveCrosshairBarrageTarget({
     const tz=Array.isArray(raw)?raw[2]:raw.z
     _barrageTo.set(tx-aimOrig.x,ty-aimOrig.y,tz-aimOrig.z)
     const dist=_barrageTo.length()
-    if(dist<4||dist>240)continue
+    if(dist<2||dist>SKILL_TARGET_LOCK_RANGE)continue
     const dot=_barrageTo.divideScalar(dist).dot(_barrageDir)
-    if(dot>0.84)locked.push({dot,pt:new V(tx,ty,tz)})
+    if(dot>0.80)locked.push({dot,pt:new V(tx,ty,tz)})
   }
   if(locked.length){
     locked.sort((a,b)=>b.dot-a.dot)

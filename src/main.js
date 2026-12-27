@@ -9,7 +9,6 @@ import {createAdvancedCombatFlight} from './combat-advanced.js'
 import {createHeavyUnitsSystem} from './heavy-units.js'
 import {createWorldLandmarks2} from './world-landmarks2.js'
 import {createDamageControlSystem} from './damage-control.js'
-import {createStarkSupercar} from './supercar.js'
 import {createWorkshopNpcs} from './workshop-npcs.js'
 import {createAdaptiveMusic} from './adaptive-music.js'
 import {mountMenuGroups} from './menu-groups.js'
@@ -17,7 +16,7 @@ import {arcs} from './arc31.js'
 import {guidedMissiles} from './missiles.js'
 import {ballisticRounds} from './ballistics.js'
 import {flightShakeLoad,computeRivalsIronManCamera} from './flight-camera.js'
-import {MAX_FLIGHT_SPEED,classifyFlightState,computeAeroFlapAngles,computeFlightCameraModifiers,computeFlightTurnAssist,computeWallGraze,stepFlightVelocity} from './flight-feel.js'
+import {MAX_FLIGHT_SPEED,THRUSTER_MAX_FLIGHT_SPEED,BOOST_LOCKOUT_SECONDS,getEffectiveMaxFlightSpeed,classifyFlightState,computeAeroFlapAngles,computeFlightCameraModifiers,computeFlightTurnAssist,computeWallGraze,detectCorkscrewCombo,stepAutoAirbrake,stepBoostEnergy,stepFlightVelocity} from './flight-feel.js'
 import {makeF1Circuit} from './f1-circuit.js'
 import {createPowerRouter} from './power-routing.js'
 import {mountSuitForge} from './suit-forge.js'
@@ -59,8 +58,8 @@ const canvas=by('game')
 import {suits,finishes} from './suits.js'
 import {createLockGuard,shouldSuppressAuxClick} from './input-guard.js'
 import {createRecordsTracker,formatLapDelta} from './records.js'
-import {shouldBlockDirectSkillKey,shouldBlockRivalsOverdriveKey,shouldBlockDirectEnterSkill} from './skill-bindings.js'
-import {pickLockTarget} from './target-lock.js'
+import {shouldBlockDirectEnterSkill,shouldBlockDirectSkillKey,shouldBlockRivalsOverdriveKey,shouldUseMissilePaintOnF} from './skill-bindings.js'
+import {pickLockTarget,SKILL_TARGET_LOCK_RANGE} from './target-lock.js'
 import {pilotActions} from './pilot-actions.js'
 import {createHall} from './hall.js'
 import {createGantry} from './gantry.js'
@@ -162,7 +161,7 @@ async function launch(){
  const keys=new Set(),pressed=(...k)=>k.some(c=>keys.has(c))
  const home=new V(0,78,324),pos=home.clone(),vel=new V()
  let mode='home',time=0,suit=0,yaw=0,pitch=-.066,turn=0,bank=0,flying=true,landed=false
- let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false
+ let lmb=false,rmb=false,boost=0,aim=0,fire=0,shotDelay=0,hand=0,shockCD=0,power=1,lockedOut=false,boostCooldown=0
  let shake=0,glare=0,notice=0,hints=0,kit=suits[0],ramDelay=0,hitCount=0
  let since=0,frameCount=0,scale=1,shakeTime=0,lastfps=60
  let flightShake=0,cameraSpeed=0,cameraAccel=0
@@ -244,14 +243,24 @@ async function launch(){
    }
    return out
  }
- function getLockedTarget(from,dir,len=160,cone=.05){
+ function getLockedTarget(from,dir,len=SKILL_TARGET_LOCK_RANGE,cone=.05){
    if(!lockedTargetId)return null
    const candidates=buildLockCandidates()
    const match=candidates.find(c=>c.id===lockedTargetId)
    if(!match){lockedTargetId=null;actions?.setFocused?.(false);return null}
-   const res=pickLockTarget({origin:from,dir,candidates:[match],lockedId:lockedTargetId,maxRange:len,minDot:Math.max(-.25,cone)})
+   const res=pickLockTarget({origin:from,dir,candidates:[match],lockedId:lockedTargetId,maxRange:Math.min(len,SKILL_TARGET_LOCK_RANGE),minDot:Math.max(-.25,cone)})
    if(!res.target)return null
    return lockedTargetVec.set(res.target.pos.x,res.target.pos.y,res.target.pos.z)
+ }
+ // Automatic skill target lock up to 50 m for ALL armors (uses explicit Tab lock first,
+ // then auto-acquires the best hostile within SKILL_TARGET_LOCK_RANGE).
+ function resolveSkillAutoTarget(from,dir,maxRange=SKILL_TARGET_LOCK_RANGE,minDot=0.18){
+   const range=Math.min(maxRange,SKILL_TARGET_LOCK_RANGE)
+   const explicit=getLockedTarget(from,dir,range,-.25)
+   if(explicit)return explicit
+   const picked=pickLockTarget({origin:from,dir,candidates:buildLockCandidates(),lockedId:null,maxRange:range,minDot})
+   if(!picked.target)return null
+   return lockedTargetVec.set(picked.target.pos.x,picked.target.pos.y,picked.target.pos.z)
  }
  const actions=pilotActions({externalFight,externalRay:(...args)=>bosses?.ray(...args)??deckFight?.ray(...args),consumeAmbush,
   externalTarget:(...args)=>bosses?.target(...args)??invasion?.target(...args),getLockedTarget,
@@ -286,8 +295,10 @@ async function launch(){
  const acro=flightMoves(sound)
  let boostLift=0,flightAngle=0,roofTone=0,lastMouseX=null,lastMouseY=null,mouseEdgeX=0,mouseEdgeY=0
  let diveEnergy=0,ignitionKick=0,proximityRush=0,ultronGlitchTimer=0,multiSalvoCD=0,airLungeCD=0,lastAirbraking=false
+ let autoAirbrake={wasSpeeding:false,autoAirbraking:false,reachedZero:false}
+ const corkscrewTap={lastTapKey:'',lastTapTime:-1e6}
  let powerRouter,suitForge,castWingman,veronica,grapple
- let advancedCombat,heavyUnits,landmarks2,damageControl,supercar,workshopNpcs,adaptiveMusic,menuGroups
+ let advancedCombat,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups
  let lmbHoldTime=0,f1QualifyingStarted=false
  let benchmarkActive=false,benchmarkTimer=0,benchmarkFrames=[],benchmarkCb=null
  function overview(on){
@@ -666,14 +677,15 @@ async function launch(){
    glideAge=2;glidePrep=glidePose=rollView=scuff=0;glideSide=1;rollPulse=false
    landing=braking=lastSpeed=strafe=kneel=flare=plantView=0;dropView=impactAge=2
    flightShake=cameraSpeed=cameraAccel=0
-   aero.reset();hoverView=0;wasBoost=false;ignitionCooldown=0;fx.clear();notice=0;by('status').textContent=''
+   lastAirbraking=false;autoAirbrake={wasSpeeding:false,autoAirbraking:false,reachedZero:false}
+  aero.reset();hoverView=0;wasBoost=false;ignitionCooldown=0;fx.clear();notice=0;by('status').textContent=''
  }
  function reset(jump=true,patrol=actions.incidents.active,invade=invasion.active){
    if(invasion.active)invasion.reset()
    encounterVisible=false;document.body.classList.remove('encounter33')
    stats.flush()
    projectiles.clear();missiles.clear();rounds.clear();actions.reset();gear.clear(true);clearMotion();lockedTargetId=null
-   power=1;lockedOut=false;shotDelay=shockCD=ruptureCD=0;rupture=null
+   power=1;lockedOut=false;boostCooldown=0;shotDelay=shockCD=ruptureCD=0;rupture=null
    resetSpecialty();lastHp=100
    if(jump){
      if(invade){
@@ -735,7 +747,7 @@ async function launch(){
    heading.copy(direction(yaw,pitch));lateral.set(Math.cos(yaw),0,-Math.sin(yaw))
    camDist=4.26;offset=.82;view.shadow()
  }
- function clearKeys(){touch?.clear();deckLoad=0;gear.release(true);preload=0;keys.clear();lmb=rmb=winding=queuedShot=digit1Tap=false;lastMouseX=lastMouseY=null;mouseEdgeX=mouseEdgeY=0}
+ function clearKeys(){touch?.clear();deckLoad=0;gear.release(true);preload=0;keys.clear();lmb=rmb=winding=queuedShot=digit1Tap=false;lastMouseX=lastMouseY=null;mouseEdgeX=mouseEdgeY=0;corkscrewTap.lastTapKey='';corkscrewTap.lastTapTime=-1e6}
  function requestLock(){
    if(stepping||touch?.enabled||document.body.dataset.input==='gamepad')return
    if(document.pointerLockElement!==canvas){
@@ -1103,11 +1115,6 @@ async function launch(){
        veronica.triggerMidAirSuitUp(pos,'STARK TOWER BALCONY LAUNCH')
      }
      castWingman.speak('balcony_launch',true)
-   },
-   onRoxxonClear:()=>{
-     castWingman.speak('roxxon_clear',true)
-     progression?.award?.(220,'bosses')
-     actions.heal(40);power=1
    }
  })
  // ---- Mega Expansion 2.0 Subsystems ----
@@ -1138,7 +1145,6 @@ async function launch(){
  })
  damageControl=createDamageControlSystem(scene,{landmarks:landmarks2,fx,notify})
  if(model.video.autoRepairCity===false)damageControl.setEnabled(false)
- supercar=createStarkSupercar(scene,{land,sound,notify,fx,voice:speakLine})
  workshopNpcs=createWorkshopNpcs(scene,{
    sound,notify,voice:speakLine,fx
  })
@@ -1387,9 +1393,9 @@ async function launch(){
      const hp=Array.isArray(h.pos)?new V(h.pos[0],h.pos[1]+1.1,h.pos[2]):h.pos
      if(!hp)continue
      const dist=camera.position.distanceTo(hp)
-     if(dist<4||dist>240)continue
+     if(dist<2||dist>SKILL_TARGET_LOCK_RANGE)continue
      const dot=hp.clone().sub(camera.position).divideScalar(dist).dot(camDir)
-     if(dot>0.85)locked.push({dot,hp})
+     if(dot>0.72)locked.push({dot,hp})
    }
    locked.sort((a,b)=>b.dot-a.dot)
    const targets=locked.slice(0,cap).map(x=>x.hp)
@@ -1813,7 +1819,7 @@ async function launch(){
      e.preventDefault();recallTower();return
    }
    if(k==='Tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-     const picked=pickLockTarget({origin:eye(),dir:heading,candidates:buildLockCandidates(),lockedId:lockedTargetId,cycle:true,maxRange:220,minDot:.05})
+     const picked=pickLockTarget({origin:eye(),dir:heading,candidates:buildLockCandidates(),lockedId:lockedTargetId,cycle:true,maxRange:SKILL_TARGET_LOCK_RANGE,minDot:.05})
      lockedTargetId=picked.lockedId
      actions.setFocused(!!lockedTargetId)
      if(picked.target){
@@ -1891,13 +1897,7 @@ async function launch(){
        if(k==='KeyY'&&acted)rivals.onChronoBlade?.(pos,vel,camera.getWorldDirection(new V()).normalize())
      }
      if(flying&&!diving){
-       if(k==='Space')acro.arm()
-       const sign=+pressed('KeyD')-pressed('KeyA')
-       if(!actions.busy&&!aero.busy&&(k==='KeyU'||k==='KeyV'&&sign)){
-         if(!acro.begin(k,sign,vel,yaw,pos.y)&&acro.ceiling)notify('Too close to the flight ceiling',1.25)
-         return
-       }
-       if(!acro.name)aero.key(k,pos,vel,heading,lateral)
+       if(handleAirStuntKey(k,e))return
      }
      return
    }
@@ -2021,10 +2021,6 @@ async function launch(){
      return
    }
    if(k==='KeyE'&&workshopNpcs?.interact(pos))return
-   if(k==='Enter'&&supercar?.nearCar(pos)&&!supercar.driving&&!f1.driving){
-     supercar.enterCar()
-     return
-   }
    if(k==='Tab'&&bosses?.active){
      const wp=bosses.cycleWeakpoint?.()
      if(wp)notify(`WEAKPOINT LOCKED  ·  ${wp.label} (2× CRIT)`,1.5)
@@ -2063,13 +2059,7 @@ async function launch(){
      else{vel.y=6;vel.addScaledVector(direction(yaw,0),12);pos.y+=.09}
    }
    if(flying&&!diving){
-     if(k==='Space')acro.arm()
-     const sign=+pressed('KeyD')-pressed('KeyA')
-     if(!actions.busy&&!aero.busy&&(k==='KeyU'||k==='KeyV'&&sign)){
-       if(!acro.begin(k,sign,vel,yaw,pos.y)&&acro.ceiling)notify('Too close to the flight ceiling',1.25)
-       return
-     }
-     if(!acro.name)aero.key(k,pos,vel,heading,lateral)
+     if(handleAirStuntKey(k,e))return
    }
    if(k==='KeyU'&&!flying&&!manual.pinned)notify(hintFor(jumpTip,psJump,padJump),1.25)
    if(k==='KeyR'){if(invasion.active)play(false,true);else reset();return}
@@ -2091,7 +2081,7 @@ async function launch(){
        return
      }
      e.preventDefault()
-     if(model.controls?.quadControls){
+     if(shouldUseMissilePaintOnF({quadControls:model.controls?.quadControls,activeSkillId:skillWheel?.getActive?.()?.id||'',skillWheelOpen:skillWheel?.isOpen})){
        advancedCombat?.startMissilePaint?.(suitForge?.modifiers?.multiLockCap||6)
      }else{
        skillWheel.triggerActive()
@@ -2110,9 +2100,10 @@ async function launch(){
  addEventListener('keyup',e=>{
    if(pad.down(e.code)||touch?.down(e.code))return
    keys.delete(e.code)
-   if(e.code==='KeyF'&&model.controls?.quadControls&&advancedCombat?.paintingMissiles){
+   if(e.code==='KeyF'&&advancedCombat?.paintingMissiles){
      const painted=advancedCombat.releaseMissilePaint()
-     if(painted.length>0){
+     const canFirePainted=shouldUseMissilePaintOnF({quadControls:model.controls?.quadControls,activeSkillId:skillWheel?.getActive?.()?.id||'',skillWheelOpen:skillWheel?.isOpen})
+     if(canFirePainted&&painted.length>0){
        const launchFrom=eye()
        const salvoMult=suitForge?.modifiers?.salvoMult||1
        for(let i=0;i<painted.length;i++){
@@ -2120,7 +2111,7 @@ async function launch(){
        }
        sound.combat('orb')
        notify(`PAINTED MICRO-MISSILES  /  ${painted.length} TARGETS ENGAGED`,1.4)
-     }else{
+     }else if(canFirePainted){
        skillWheel.triggerActive()
      }
    }
@@ -2195,6 +2186,28 @@ async function launch(){
    if(forward)vel.addScaledVector(direction(yaw,0),forward*6.2)
    fx.wash(pos,kit.color,1,false);shake=Math.max(shake,.081)
    glare=Math.max(glare,.094)
+ }
+ function handleAirStuntKey(k,e){
+   if(k==='Space')acro.arm()
+   const combo=detectCorkscrewCombo({
+     key:k,repeat:!!e?.repeat,
+     pressedA:!!pressed('KeyA'),pressedD:!!pressed('KeyD'),
+     lastTapKey:corkscrewTap.lastTapKey,lastTapTime:corkscrewTap.lastTapTime,
+     now:performance.now()
+   })
+   corkscrewTap.lastTapKey=combo.lastTapKey
+   corkscrewTap.lastTapTime=combo.lastTapTime
+   if(!actions.busy&&!aero.busy&&combo.trigger){
+     if(!acro.begin('Corkscrew',combo.side,vel,yaw,pos.y)&&acro.ceiling)notify('Too close to the flight ceiling',1.25)
+     return true
+   }
+   const sign=+pressed('KeyD')-pressed('KeyA')
+   if(!actions.busy&&!aero.busy&&(k==='KeyU'||k==='KeyV'&&sign)){
+     if(!acro.begin(k,sign,vel,yaw,pos.y)&&acro.ceiling)notify('Too close to the flight ceiling',1.25)
+     return true
+   }
+   if(!acro.name)aero.key(k,pos,vel,heading,lateral)
+   return false
  }
  function wallKick(side){
    if(!acro.rebound(vel,side))return
@@ -2306,19 +2319,34 @@ async function launch(){
      }
    }
    const skid=pressed('AltLeft','AltRight')
-   const airbraking=flying&&!diving&&(skid||(forward<0&&vel.length()>26))
+   const manualAirbrake=skid||(forward<0&&vel.length()>26)
+   const anyFlightInput=!!(fast||forward!==0||side!==0||climb!==0||skid||lmb||rmb||acro.name||aero.busy||(actions.busy&&!actions.rangedFire)||gear.latched)
+   autoAirbrake=stepAutoAirbrake({
+     wasSpeeding:autoAirbrake.wasSpeeding,
+     autoAirbraking:autoAirbrake.autoAirbraking,
+     flying,diving,speed:vel.length(),burning:wasBoost,anyInput:anyFlightInput
+   })
+   if(autoAirbrake.reachedZero)vel.setScalar(0)
+   const airbraking=flying&&!diving&&(manualAirbrake||autoAirbrake.autoAirbraking)
    lastAirbraking=airbraking
    const gliding=flying&&!diving&&!airbraking&&!fast&&!forward&&!side&&!climb
    aero.update(dt,flying&&!diving,airbraking,vel)
-   // F1: Cruise is unlimited; Mach Surge locks out cleanly when depleted until recharged >= 25% or released
+   // F1: Cruise is unlimited; Mach Surge locks out for 3 seconds when depleted so thrusters renew themselves
    ignitionCooldown=Math.max(0,ignitionCooldown-dt)
-   if(fast&&flying&&!airbraking&&!diving&&power<=.015)lockedOut=true
-   else if(lockedOut&&(!fast||power>=.25))lockedOut=false
-   const burning=flying&&((fast&&!lockedOut&&power>.02&&!airbraking)||aero.dash)&&!diving
+   const boostStep=stepBoostEnergy({
+     power,boostCooldown,lockedOut,fast,flying,airbraking,diving,
+     dash:aero.dash,dt,chargeRate:kit.charge,rechargeMult
+   })
+   lockedOut=boostStep.lockedOut
+   boostCooldown=boostStep.boostCooldown
+   const burning=boostStep.burning
+   if(boostStep.justLockedOut){
+     notify(`BOOST DEPLETED   /   Recharging thrusters (${BOOST_LOCKOUT_SECONDS.toFixed(0)}s)`,1.6)
+   }
    if(!flying||diving||acro.name||actions.busy&&!actions.rangedFire) aero.levelBank(dt)
    else aero.steer(dt,flying&&!lmb,side||-look,-turn,vel.length())
    if(burning&&!forward&&!side&&!climb)forward=1
-   aero.trim(dt,!forward&&!climb&&!side&&!burning&&!lmb&&!rmb&&!actions.busy,airbraking,vel,lateral,heading,flying&&!diving)
+   aero.trim(dt,!forward&&!climb&&!side&&!burning&&!lmb&&!rmb&&!actions.busy,manualAirbrake,vel,lateral,heading,flying&&!diving)
    if(!wasBoost&&burning&&!aero.dash&&opening<.6&&ignitionCooldown<=0){
      aero.ignition(pos,heading,vel,suit?kit.color:null)
      ignitionKick=1
@@ -2326,7 +2354,7 @@ async function launch(){
    }
    ignitionKick=Math.max(0,ignitionKick-dt*3.2)
    wasBoost=burning
-   power=clamp(power+(burning?-kit.charge*.92:.28*rechargeMult)*dt,0,1)
+   power=boostStep.power
    if(suit===1&&flying&&!burning&&vel.length()>32)power=Math.min(1,power+.44*dt)
    if(kit?.highAltitude&&flying&&pos.y>120)power=Math.min(1,power+.48*dt)
    if(burning&&lastSpeed<=42&&vel.length()>42&&ignitionCooldown<=0){
@@ -2344,7 +2372,8 @@ async function launch(){
    let dest=direction(yaw,flying?pitch:0).multiplyScalar(forward).addScaledVector(lateral,side*.96)
    if(flying)dest.y+=climb*.93
    if(dest.lengthSq()>1)dest.normalize()
-   const boostCapNow=Math.min(MAX_FLIGHT_SPEED,kit.boost*flightPowerMult)
+   const globalMaxSpeed=getEffectiveMaxFlightSpeed(pSpec.id)
+   const boostCapNow=Math.min(globalMaxSpeed,kit.boost*flightPowerMult)
    const speed=flying?(burning?boostCapNow:Math.min(boostCapNow,kit.cruise*Math.max(1,flightPowerMult*.96))):(fast?kit.sprint:kit.run)*(forward<0?.72:1)
    dest.multiplyScalar(speed)
    wingCarry=false
@@ -2369,11 +2398,11 @@ async function launch(){
        if(gear.latched){
          vel.lerp(dest,1-Math.exp(-dt*1.84))
          gear.pull(dt)
-       }else if(!acro.move(dt,vel,dest)&&!aero.move(dt,vel,dest,burning)){
+       }else if(!acro.move(dt,vel,dest)&&!(aero.busy?aero.move(dt,vel,dest,burning):(!airbraking&&aero.move(dt,vel,dest,burning)))){
          stepFlightVelocity(vel,dest,{
            dt,burning,throttle:kit.throttle,boostCap:boostCapNow,
-           pitch,boostLift,climb,heading,airbraking,gliding,powerMult:flightPowerMult,diveEnergy,
-           maxSpeed:MAX_FLIGHT_SPEED
+           pitch,boostLift,climb,heading,airbraking,autoAirbraking:autoAirbrake.autoAirbraking,gliding,powerMult:flightPowerMult,diveEnergy,
+           maxSpeed:globalMaxSpeed
          })
        }
      }else{
@@ -2381,7 +2410,7 @@ async function launch(){
        vel.y=Math.max(-68,vel.y-34*dt)
      }
    }
-   if(flying&&vel.length()>MAX_FLIGHT_SPEED)vel.setLength(MAX_FLIGHT_SPEED)
+   if(flying&&vel.length()>globalMaxSpeed)vel.setLength(globalMaxSpeed)
    boostLift=Math.max(0,boostLift-dt)
    landed=false
    const delta=vel.clone().multiplyScalar(dt)
@@ -2903,7 +2932,7 @@ async function launch(){
    setText(by('alt'),Math.round(Math.max(0,pos.y+5)))
    by('charge').style.transform='scaleX('+power+')'
    by('charge').style.background=lockedOut?'#ff7626':''
-   const fState=classifyFlightState({flying,speed:vel.length(),burning:boost>.35,airbraking:lastAirbraking,diving,moveLen:vel.length()>2?1:0})
+   const fState=classifyFlightState({flying,speed:vel.length(),burning:boost>.35,airbraking:lastAirbraking,autoAirbraking:autoAirbrake.autoAirbraking,diving,moveLen:vel.length()>2?1:0})
    const flightLabel=fState==='mach'?'MACH SURGE':fState==='airbrake'?'AIRBRAKE':fState==='dive'?'POWER DIVE':fState==='cruise'?'CRUISE':fState==='hover'?'HOVER':(landed?'GROUND':'FREE FALL')
    const stanceText=veronica?.active?`HULKBUSTER (${veronica.armorHp} HP)`:grapple?.holding?`GRAPPLE: ${grapple.label}`:prehensile.active?(prehensile.calling?'SUIT-UP':prehensile.broken?'ARMOR DOWN · [ENTER]':'TONY STARK'):kit?.rivals&&rivals.overdriveTime>0?'OVERDRIVE':atmosphere.unibeamOverdrive?'UNIBEAM':acro.name||aero.label||actions.label||(gear.latched?'Tether':null)||(glidePose>.45?'Skid':null)||flightLabel
    setText(by('stance'),stanceText.toUpperCase())
@@ -3042,7 +3071,7 @@ async function launch(){
    }
    scene.userData.speedLines=boost*boost*.22;by('flash').style.opacity=glare
    records.update(dt)
-   const lockTarget=getLockedTarget(eye(),heading,220,.05)||((actions.incidents.active||invasion.active||bosses?.active)&&actions.assist(eye(),heading,140,.92))
+   const lockTarget=getLockedTarget(eye(),heading,SKILL_TARGET_LOCK_RANGE,.05)||((actions.incidents.active||invasion.active||bosses?.active)&&actions.assist(eye(),heading,SKILL_TARGET_LOCK_RANGE,.82))
    if(lockTarget&&lockTarget!==lastLockObj)sound.lockChime?.()
    lastLockObj=lockTarget||null
    const ret=by('reticle')
@@ -3180,29 +3209,6 @@ async function launch(){
        scheduleNext()
        return
      }
-       if(mode==='play'&&supercar?.driving){
-         const thr=pressed('KeyW','ArrowUp')?1:0
-         const brk=pressed('KeyS','ArrowDown')?1:0
-         const str=(pressed('KeyD','ArrowRight')?1:0)-(pressed('KeyA','ArrowLeft')?1:0)
-         const boostKey=pressed('ShiftLeft','ShiftRight')
-         const ejectKey=pressed('Space','KeyX')
-         const res=supercar.update(dt,time,{throttle:thr,brake:brk,steer:str,boost:boostKey,eject:ejectKey},camera)
-         if(res?.ejected){
-           pos.copy(res.ejectPos);vel.set(-Math.sin(res.ejectYaw)*26,24,-Math.cos(res.ejectYaw)*26)
-           yaw=res.ejectYaw;flying=true;landed=false
-           hero.root.visible=shade.visible=true
-           veronica?.triggerMidAirSuitUp?.(pos,'SUNROOF EJECT SUIT-UP')
-         }else if(res){
-           pos.set(res.x,res.y+.9,res.z);yaw=res.yaw
-           hero.root.visible=shade.visible=false
-           setText(by('km'),String(Math.round(Math.abs(res.speed)*3.6)))
-           setText(by('alt'),'0')
-         }
-         city.update(dt,time,land.ground,pos,vel);crowd.update(dt,pos,land.ground)
-         view.render(time,pos,Math.min(1,Math.abs(res?.speed||0)/72),str*.25,vel)
-         scheduleNext()
-         return
-       }
        if(mode==='play'&&f1.driving){
        carrier.update(dt,pos,false);deckFight.update(dt,pos)
        const thr=(pressed('KeyW','ArrowUp')?1:0)+Math.max(0,touch.forward||pad.forward||0)
@@ -3353,7 +3359,6 @@ async function launch(){
          heavyUnits?.update?.(dt,time,pos,inPatrol)
          landmarks2?.update?.(dt,time,pos,vel,+view.dusk)
          damageControl?.update?.(dt,time)
-         supercar?.update?.(dt,time,{isNight:+view.dusk>.4,activeMap},camera)
          workshopNpcs?.update?.(dt,time,pos)
          const musicInt=bosses?.active?(bosses.current?.phase>=2?.95:.68):(invasion.active?.85:inPatrol&&heavyUnits?.threatLevel>=3?.65:boost>.6?.32:.04)
          adaptiveMusic?.setIntensity(musicInt,bosses?.active?'boss':'patrol')
@@ -3434,7 +3439,7 @@ async function launch(){
    scheduleNext()
  }
  addEventListener('resize',()=>{if(mode==='pause')view.render(time,pos)})
- if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,supercar,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,legion,prehensile,atmosphere,rivals,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitArctic,setActiveMap,get activeMap(){return activeMap},worldExp,veronica,suitForge,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
+ if(DEBUG)window.pilot={preflight,touch,carrier,deckFight,invasion,arena,hall,gantry,visor,bosses,heavyUnits,landmarks2,damageControl,workshopNpcs,adaptiveMusic,menuGroups,advancedCombat,legion,prehensile,atmosphere,rivals,jarvisVoice,progression,dynamicEvents,suitSigs,keybinds,photoMode,radialWheel,skillWheel,visitMeridian,visitGrandPrix,visitPenthouse,visitArctic,setActiveMap,get activeMap(){return activeMap},worldExp,veronica,suitForge,castWingman,grapple,powerRouter,f1,sound,options,pad,fx,projectiles,missiles,rounds,works30,pier,stats,acro,bay,port,actions,setSuit,city,crowd,aero,menu,land,blocks,debris,hero,view,course,keys,pos,vel,reset,trace,breakAt,damageAll,play,pause,pose,motion,cameraFrame,shoot,step(sec){frame(prev+sec*1000)},
   look(a,b){yaw=a;pitch=b}, setFly(v){flying=v},state:()=>({mode,suit,dusk:view.dusk,wingCarry,launchAssist,kneel,flare,brace,glideAge,glidePose,glidePrep,glideSide,combat:actions.stats(),equipment:gear.stats(),hitCount,drift:aero.drift,roll:aero.roll,flip:aero.flip,spring:aero.rebound,arrest:aero.settle,brakeAge:aero.phase,carve:aero.carve,slip:aero.slip,surge:aero.front.gain,maneuver:acro.name||aero.label,position:pos.toArray(),speed:vel.length(),flying,landed,power,boost,shockCD,time,yaw,pitch,scale,lastfps,render:{...scene.userData.frameInfo},mem:{...view.renderer.info.memory}})}
  scheduleNext()
 }

@@ -52,44 +52,7 @@ export function createAtmosphereAndUnibeam(scene,{
       }`
   })
   const machCone=new T.Mesh(machGeo,machMat)
-
-  // Re-entry thermal bow-shock plasma sheath (hottest near forward stagnation crown, streaming aft)
-  const plasmaGeo=new T.CylinderGeometry(.28,1.52,3.2,32,12,true)
-  plasmaGeo.rotateX(Math.PI/2)
-  plasmaGeo.translate(0,0,.62)
-  const plasmaUniforms={clock:{value:0},strength:{value:0}}
-  const plasmaMat=new T.ShaderMaterial({
-    name:'Re-entry bow plasma',
-    transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,
-    uniforms:plasmaUniforms,
-    vertexShader:`
-      varying vec2 vUv;
-      varying float vFacing;
-      uniform float clock;
-      void main(){
-        vUv=uv;
-        float ripple=.028*sin(uv.y*18.-clock*42.+uv.x*25.13);
-        vec4 mv=modelViewMatrix*vec4(position+normal*ripple*uv.y,1.);
-        vFacing=abs(dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));
-        gl_Position=projectionMatrix*mv;
-      }`,
-    fragmentShader:`
-      varying vec2 vUv;
-      varying float vFacing;
-      uniform float clock,strength;
-      void main(){
-        float u=vUv.y;
-        float envelope=smoothstep(0.,.14,u)*exp(-pow((u-.28)*2.45,2.))*(1.-smoothstep(.82,1.,u));
-        float rim=pow(1.-clamp(vFacing,0.,1.),1.35);
-        float a=vUv.x*6.2831853;
-        float filaments=.64+.36*sin(a*11.-clock*31.+u*14.);
-        float heat=envelope*(.32+.88*rim)*filaments*strength;
-        vec3 col=mix(vec3(1.,.26,.04),vec3(1.,.86,.48),clamp((1.-u)*.8+rim*.35,0.,1.));
-        gl_FragColor=vec4(col,clamp(heat*.78,0.,.82));
-      }`
-  })
-  const plasmaCone=new T.Mesh(plasmaGeo,plasmaMat)
-  aeroFx.add(machCone,plasmaCone)
+  aeroFx.add(machCone)
 
   // 2. Charged Unibeam Overdrive built on AEGIS's fx32 Conduit + CoreFlux shaders
   const radiance=beamFactory(scene)
@@ -179,8 +142,7 @@ export function createAtmosphereAndUnibeam(scene,{
     }
 
     const machFactor=flying?clamp((speed-56)/38,0,1):0
-    const reentryFactor=flying&&pos.y>95&&vel.y<-28?clamp((-vel.y-28)/22,0,1):0
-    if(machFactor>.015||reentryFactor>.015){
+    if(machFactor>.015){
       aeroFx.visible=true
       if(hero?.spine){
         hero.spine.getWorldPosition(aeroFx.position)
@@ -194,13 +156,9 @@ export function createAtmosphereAndUnibeam(scene,{
         lookTarget.copy(aeroFx.position).sub(velDir)
         aeroFx.lookAt(lookTarget)
       }
-      machCone.visible=machFactor>.015
+      machCone.visible=true
       machUniforms.clock.value=time
       machUniforms.strength.value=machFactor
-
-      plasmaCone.visible=reentryFactor>.015
-      plasmaUniforms.clock.value=time
-      plasmaUniforms.strength.value=reentryFactor
     }else{
       aeroFx.visible=false
     }

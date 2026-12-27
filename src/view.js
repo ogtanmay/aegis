@@ -367,14 +367,19 @@ export async function makeView(canvas,video) {
         }else{
           renderer.compile(scene,camera)
           compiled++
+          for(const node of hidden)node.visible=false
           for(const root of extra){
             await next()
+            for(const node of hidden)node.visible=true
             renderer.compile(root,camera,scene)
+            for(const node of hidden)node.visible=false
             compiled++
           }
           if(lead&&lead.parent!==scene){
             await next()
+            for(const node of hidden)node.visible=true
             renderer.compile(lead,camera,scene)
+            for(const node of hidden)node.visible=false
             compiled++
           }
         }

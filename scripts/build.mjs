@@ -13,7 +13,25 @@ const wordmark = read('src/aegis.svg', 'utf8').trim()
 const favicon = '<link rel="icon" href="data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#0c1624"/><path fill="#ffc051" d="m12 2 4.5 5.2L12 12 7.5 7.2ZM1 6l5 1 6 8 6-8 5-1-2 4-2 .4-7 10-7-10-2-.4Z"/></svg>').toString('base64') + '">'
 const template = path => read(path, 'utf8').replace('<!--WORDMARK-->', () => wordmark).replace('</head>', () => favicon + '</head>')
 const motors = await build({ absWorkingDir, entryPoints: ['src/audio24/warm32.js'], bundle: true, format: 'iife', platform: 'browser', target: 'es2022', write: false, minify: true })
-const js = await build({ absWorkingDir, entryPoints: ['src/main.js'], bundle: true, format: 'iife', platform: 'browser', target: 'es2022', legalComments: 'inline', write: false, minify: !test, define: { ...embed19(undefined, true), __RIVALS_ENDGAME_GLB__: JSON.stringify('./models/marvel_rivals_endgame_iron_man.glb'), MOTOR_WORKER: JSON.stringify(motors.outputFiles[0].text), DEBUG: JSON.stringify(test) } })
+const js = await build({
+  absWorkingDir,
+  entryPoints: ['src/main.js'],
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2022',
+  legalComments: 'inline',
+  write: false,
+  minify: !test,
+  define: {
+    ...embed19(undefined, true),
+    __RIVALS_ENDGAME_GLB__: JSON.stringify('./models/marvel_rivals_endgame_iron_man.glb'),
+    __TONY_NEW_GLB__: JSON.stringify('./models/tony_stark_anthony_edward_stark.glb'),
+    __IRON_MONGER_GLB__: JSON.stringify('./models/iron_man_mark_1.glb'),
+    MOTOR_WORKER: JSON.stringify(motors.outputFiles[0].text),
+    DEBUG: JSON.stringify(test)
+  }
+})
 const asset = name => 'data:image/jpeg;base64,' + read('src/textures/' + name + '.jpg').toString('base64')
 const styles = embedFonts(['src/style.css', 'src/sl/controls.css', 'src/cockpit.css', 'src/settings32.css', 'src/invasion33.css', 'src/update33.css', 'src/touch33.css'].map(path => read(path, 'utf8')).join('\n'))
 const html = template('src/index.html').replace('/*STYLE*/', () => styles).replace('//!GAME', () => js.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')).replace('SKY_TEXTURE', () => asset('clouds')).replace('ASPHALT_TEXTURES', () => JSON.stringify(['Diffuse', 'nor_gl', 'Rough'].map(n => asset('asphalt-' + n))))
@@ -95,18 +113,21 @@ if (!test) {
   const fleetFile = `fleet33.${hashOf(fleetBuf)}.js`
   const fleetSz = writeCompressed('dist/web/assets/' + fleetFile, fleetBuf)
 
-  // 2b. Lazy-loaded Marvel Rivals Endgame Iron Man GLB (fetched on demand when equipping Mark 85 Rivals)
-  let rivalsGlbUrl = './models/marvel_rivals_endgame_iron_man.glb'
-  const rivalsGlbSrc = 'models/marvel_rivals_endgame_iron_man.glb'
-  if (existsSync(rivalsGlbSrc)) {
-    const rivalsBuf = read(rivalsGlbSrc)
-    const rivalsFile = `rivals-endgame.${hashOf(rivalsBuf)}.glb`
-    const relPath = 'dist/web/assets/' + rivalsFile
-    writeFileSync(relPath, rivalsBuf)
-    writeFileSync(relPath + '.br', brotliCompressSync(rivalsBuf, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } }))
-    writeFileSync(relPath + '.gz', gzipSync(rivalsBuf, { level: 6 }))
-    rivalsGlbUrl = '/assets/' + rivalsFile
+  // 2b. Lazy-loaded high-detail GLB/FBX models (fetched strictly on demand, never on cold boot)
+  const emitLazyAsset = (srcPath, outPrefix, ext = 'glb') => {
+    const fallback = './' + srcPath
+    if (!existsSync(srcPath)) return fallback
+    const buf = read(srcPath)
+    const file = `${outPrefix}.${hashOf(buf)}.${ext}`
+    const relPath = 'dist/web/assets/' + file
+    writeFileSync(relPath, buf)
+    writeFileSync(relPath + '.br', brotliCompressSync(buf, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } }))
+    writeFileSync(relPath + '.gz', gzipSync(buf, { level: 6 }))
+    return '/assets/' + file
   }
+  const rivalsGlbUrl = emitLazyAsset('models/marvel_rivals_endgame_iron_man.glb', 'rivals-endgame', 'glb')
+  const tonyNewGlbUrl = emitLazyAsset('models/tony_stark_anthony_edward_stark.glb', 'tony-new-outfit', 'glb')
+  const ironMongerGlbUrl = emitLazyAsset('models/iron_man_mark_1.glb', 'iron-monger', 'glb')
 
   // 3. Core app JS bundle (audio31 stays bundled to eliminate an extra HTTP request; fleet33 is lazy)
   const lazyFleetPlugin = {
@@ -133,6 +154,8 @@ if (!test) {
     define: {
       __ASSETS19__: JSON.stringify('/assets/' + mediaPackFile),
       __RIVALS_ENDGAME_GLB__: JSON.stringify(rivalsGlbUrl),
+      __TONY_NEW_GLB__: JSON.stringify(tonyNewGlbUrl),
+      __IRON_MONGER_GLB__: JSON.stringify(ironMongerGlbUrl),
       MOTOR_WORKER: JSON.stringify(motors.outputFiles[0].text),
       DEBUG: 'false'
     }
@@ -147,7 +170,7 @@ if (!test) {
   const btn=document.querySelector('#start span');
   const setStatus=t=>{if(btn)btn.textContent=t};
   const CACHE='aegis-assets-v1';
-  const keep=new Set([${JSON.stringify('/assets/' + mediaPackFile)},${JSON.stringify('/assets/' + appFile)},${JSON.stringify('/assets/' + fleetFile)},${JSON.stringify(rivalsGlbUrl)}]);
+  const keep=new Set([${JSON.stringify('/assets/' + mediaPackFile)},${JSON.stringify('/assets/' + appFile)},${JSON.stringify('/assets/' + fleetFile)},${JSON.stringify(rivalsGlbUrl)},${JSON.stringify(tonyNewGlbUrl)},${JSON.stringify(ironMongerGlbUrl)}]);
   async function openCache(){try{return typeof caches!=='undefined'?await caches.open(CACHE):null}catch{return null}}
   async function pruneCache(c){if(!c)return;try{for(const r of await c.keys()){const p=new URL(r.url).pathname;if(!keep.has(p))c.delete(r)}}catch{}}
   async function fetchCached(url,label){
