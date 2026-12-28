@@ -1,0 +1,58 @@
+{
+  "assets/models/architecture21.glb": {
+    "bytes": 272796,
+    "sha256": "c61031b93c7f00bfae45bab24bc6813c88916e45d90ebb4e12e483792c111e0b"
+  },
+  "assets/models/astoria.glb": {
+    "bytes": 357296,
+    "sha256": "37d9deb6046f66bab9ca256325d1c2ba7111b74dc40ffcf68ddf7d715da9c46d"
+  },
+  "assets/models/district20.glb": {
+    "bytes": 615092,
+    "sha256": "94a2cb2c0a4075b752f3c8c6826b77c115dc005736321bd83967f38d8b71ee09"
+  },
+  "assets/models/forge20.glb": {
+    "bytes": 1430696,
+    "sha256": "abb6303627360efa84ba5ad8187e6fe5e3fd68dd655815a16a2f8214f156655c"
+  },
+  "assets/models/people21.glb": {
+    "bytes": 875892,
+    "sha256": "cd4b5ecce797ffea44cfc47af219e9bfe9f3218b7569d2f134e055a45ccc3017"
+  },
+  "assets/models/rig23.glb": {
+    "bytes": 307656,
+    "sha256": "0ccc280d90b53ae6a6051cbf8af1b970fdfe37e542be9210f479a18cd999efab"
+  },
+  "assets/models/street.glb": {
+    "bytes": 292392,
+    "sha256": "667d654bd324ce204789f3428b13f7039e35cf9df42fbbc1fba0b1f3fb37888a"
+  },
+  "assets/models/titan.glb": {
+    "bytes": 1575836,
+    "sha256": "16a6f7cfd186404be1e7e571489f9d7cb05efb8dc9d775dced91abf79f8c8f04"
+  },
+  "assets/models/tower.glb": {
+    "bytes": 1135952,
+    "sha256": "b1c03c04c55c6ea45e7c66c4c901beb33bfe8954ac0c13fb1496145fda7a74d1"
+  },
+  "assets/models/vehicles21.glb": {
+    "bytes": 5004448,
+    "sha256": "24dbfc0dedda76e645d9391db9c68e5aa156fcfe42d772de8dac7f2377695a33"
+  },
+  "assets/models/wardrobe.glb": {
+    "bytes": 2096348,
+    "sha256": "4f152d678bbc282d8325b83d1159a412d28c16605a93a7e6a6716f4839526336"
+  },
+  "assets/models/hulkbuster_marvel_duel.glb": {
+    "bytes": 7525336,
+    "sha256": "14c86f85854f94b146499316b9c409a40d09f1d8c112610a4d35b62346649163"
+  },
+  "assets/models/tony_stark_anthony_edward_stark.glb": {
+    "bytes": 5310104,
+    "sha256": "a4b20c8f54af9ee808d5b259aed8c6c36d42250a0f03088c889656ab92a19ffb"
+  },
+  "assets/models/tony_stark_iron_man_infinity_war.glb": {
+    "bytes": 952780,
+    "sha256": "77a9d4f32c6de14cf0bd7e4b8b71cdeb397fb5f6d9eadcfcd6527a1cf464b78c"
+  }
+}

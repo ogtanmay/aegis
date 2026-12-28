@@ -1,0 +1,668 @@
+{
+  "campaign_missions": [
+    {
+      "id": "workshop",
+      "chapter": "CHAPTER 01",
+      "title": "The First Suit",
+      "location": "CAVE WORKSHOP",
+      "objective": "Build the prototype armor, then suit up."
+    },
+    {
+      "id": "flight",
+      "chapter": "CHAPTER 02",
+      "title": "First Flight",
+      "location": "THE CITY",
+      "objective": "Climb above 120 m and hold steady flight for 5 seconds."
+    },
+    {
+      "id": "convoy",
+      "chapter": "CHAPTER 03",
+      "title": "The Weapons Run",
+      "location": "CITY PERIMETER",
+      "objective": "Clear a City Patrol wave to stop the weapons shipment."
+    },
+    {
+      "id": "monger",
+      "chapter": "CHAPTER 04",
+      "title": "Iron Monger",
+      "location": "STARK INDUSTRIES",
+      "objective": "Defeat Iron Monger."
+    },
+    {
+      "id": "riftfall",
+      "chapter": "CHAPTER 05",
+      "title": "Riftfall",
+      "location": "NORTHSTAR CITY",
+      "objective": "Break the relays and seal the invasion rift."
+    }
+  ],
+  "tony_outfits": [
+    {
+      "id": "stark_executive",
+      "name": "Stark Executive",
+      "shortName": "Executive",
+      "era": "Stark Tower",
+      "summary": "Tailored navy suit, dark tie & aviators",
+      "hairStyle": 0,
+      "wardrobeStyle": 0,
+      "glasses": true,
+      "glassesLens": "#2b3d54",
+      "glassesRim": "#232830",
+      "glassesTint": false,
+      "look": 1.2,
+      "coat": "#1b222f",
+      "upperArm": "#1b222f",
+      "forearm": "#1b222f",
+      "pants": "#1d2330",
+      "shoes": "#17181f",
+      "accent": "#111620",
+      "bag": "#1c222e",
+      "skin": "#d9a17f",
+      "handColor": null,
+      "hair": "#1a1412",
+      "arcShape": "circle",
+      "arcScale": 1,
+      "arcVisible": true,
+      "arcColor": "#84f3ff",
+      "accessories": []
+    },
+    {
+      "id": "avengers_sabbath",
+      "name": "Avengers · Rock Tee",
+      "shortName": "Avengers Tee",
+      "era": "Avengers (2012)",
+      "summary": "Vintage graphic tee, bare forearms & Mk VII wrist bracelets",
+      "hairStyle": 0,
+      "wardrobeStyle": 9,
+      "glasses": true,
+      "glassesLens": "#9c5520",
+      "glassesRim": "#3c2d22",
+      "glassesTint": true,
+      "look": 4,
+      "coat": "#1c1e24",
+      "upperArm": "#1c1e24",
+      "forearm": "#d9a17f",
+      "pants": "#263854",
+      "shoes": "#1b1d24",
+      "accent": "#191b20",
+      "bag": "#1c222e",
+      "skin": "#d9a17f",
+      "handColor": null,
+      "hair": "#1a1412",
+      "arcShape": "triangle",
+      "arcScale": 1.05,
+      "arcVisible": true,
+      "arcColor": "#7ff5ff",
+      "accessories": [
+        "sabbathGraphic",
+        "shortSleeves",
+        "mk7Bracelets"
+      ]
+    },
+    {
+      "id": "avengers_blazer",
+      "name": "Avengers · Stark Blazer",
+      "shortName": "Avengers Blazer",
+      "era": "Avengers (2012)",
+      "summary": "Open charcoal blazer over dark tee, amber aviators & Mk VII cuffs",
+      "hairStyle": 0,
+      "wardrobeStyle": 9,
+      "glasses": true,
+      "glassesLens": "#a65a22",
+      "glassesRim": "#3c2e24",
+      "glassesTint": true,
+      "look": 4,
+      "coat": "#2b313d",
+      "upperArm": "#2b313d",
+      "forearm": "#2b313d",
+      "pants": "#1d212a",
+      "shoes": "#16161b",
+      "accent": "#15181e",
+      "bag": "#1c222e",
+      "skin": "#d9a17f",
+      "handColor": null,
+      "hair": "#1a1412",
+      "arcShape": "triangle",
+      "arcScale": 0.96,
+      "arcVisible": true,
+      "arcColor": "#80f6ff",
+      "accessories": [
+        "openBlazer",
+        "mk7Bracelets"
+      ]
+    },
+    {
+      "id": "im3_malibu",
+      "name": "IM3 · Malibu Workshop",
+      "shortName": "IM3 Workshop",
+      "era": "Iron Man 3 (2013)",
+      "summary": "Heather charcoal henley, rolled sleeves & Mk 42 forearm implants",
+      "hairStyle": 0,
+      "wardrobeStyle": 9,
+      "glasses": false,
+      "glassesLens": "#2b3d54",
+      "glassesRim": "#232830",
+      "glassesTint": false,
+      "look": 4,
+      "coat": "#3f4652",
+      "upperArm": "#3f4652",
+      "forearm": "#d9a17f",
+      "pants": "#2c405c",
+      "shoes": "#523622",
+      "accent": "#2a303a",
+      "bag": "#2a303a",
+      "skin": "#d9a17f",
+      "handColor": null,
+      "hair": "#1a1412",
+      "arcShape": "circle",
+      "arcScale": 1.04,
+      "arcVisible": true,
+      "arcColor": "#78f3ff",
+      "accessories": [
+        "henleyPlacket",
+        "rolledCuffs",
+        "mk42Implants",
+        "workshopBelt"
+      ]
+    },
+    {
+      "id": "im3_tennessee",
+      "name": "IM3 · Tennessee Parka",
+      "shortName": "IM3 Snow Parka",
+      "era": "Iron Man 3 (2013)",
+      "summary": "Insulated Rose Hill navy snow parka, fur collar & winter gloves",
+      "hairStyle": 0,
+      "wardrobeStyle": 1,
+      "glasses": true,
+      "glassesLens": "#4b647d",
+      "glassesRim": "#252b34",
+      "glassesTint": true,
+      "look": 4,
+      "coat": "#23354a",
+      "upperArm": "#23354a",
+      "forearm": "#1e2e41",
+      "pants": "#2b323d",
+      "shoes": "#63442a",
+      "accent": "#1b2636",
+      "bag": "#23354a",
+      "skin": "#d9a17f",
+      "handColor": "#1d2129",
+      "hair": "#1a1412",
+      "arcShape": "circle",
+      "arcScale": 0.76,
+      "arcVisible": true,
+      "arcColor": "#6fe8ff",
+      "accessories": [
+        "parkaTrim"
+      ]
+    },
+    {
+      "id": "im3_mansion",
+      "name": "IM3 · Mansion Tactical",
+      "shortName": "IM3 Tactical",
+      "era": "Iron Man 3 (2013)",
+      "summary": "DIY infiltration thermal, chest harness & improvised repulsor glove",
+      "hairStyle": 0,
+      "wardrobeStyle": 9,
+      "glasses": false,
+      "glassesLens": "#2b3d54",
+      "glassesRim": "#232830",
+      "glassesTint": false,
+      "look": 4,
+      "coat": "#252930",
+      "upperArm": "#252930",
+      "forearm": "#252930",
+      "pants": "#22262d",
+      "shoes": "#1a1c22",
+      "accent": "#181a20",
+      "bag": "#181a20",
+      "skin": "#d9a17f",
+      "handColor": "#21242b",
+      "hair": "#1a1412",
+      "arcShape": "circle",
+      "arcScale": 1,
+      "arcVisible": true,
+      "arcColor": "#84f3ff",
+      "accessories": [
+        "tacticalRig",
+        "diyGauntlet"
+      ]
+    },
+    {
+      "id": "all_new_outfit",
+      "name": "all new outfit",
+      "shortName": "all new outfit",
+      "era": "Custom GLB",
+      "summary": "High-detail Tony Stark suit GLB with articulated walk, sprint & beckon animations",
+      "hairStyle": 0,
+      "wardrobeStyle": 0,
+      "glasses": false,
+      "glassesLens": "#2b3d54",
+      "glassesRim": "#232830",
+      "glassesTint": false,
+      "look": 1.2,
+      "coat": "#1b222f",
+      "upperArm": "#1b222f",
+      "forearm": "#1b222f",
+      "pants": "#1d2330",
+      "shoes": "#17181f",
+      "accent": "#111620",
+      "bag": "#1c222e",
+      "skin": "#d9a17f",
+      "handColor": null,
+      "hair": "#1a1412",
+      "arcShape": "circle",
+      "arcScale": 1,
+      "arcVisible": false,
+      "arcColor": "#84f3ff",
+      "accessories": [],
+      "isGlbOutfit": true
+    }
+  ],
+  "forge_modules": [
+    {
+      "id": "A1",
+      "slot": "flight",
+      "name": "Mach Vector Thrusters",
+      "icon": "⚡",
+      "color": "#5cecff",
+      "desc": "+12% Top Speed & Boost Acceleration",
+      "bonus": {
+        "flightMult": 0.12
+      }
+    },
+    {
+      "id": "A2",
+      "slot": "flight",
+      "name": "Cryo-Stabilized Wing",
+      "icon": "❄",
+      "color": "#80f0ff",
+      "desc": "Prevents 380m High-Altitude Ice Stall",
+      "bonus": {
+        "iceShield": 1,
+        "carveMult": 0.12
+      }
+    },
+    {
+      "id": "A3",
+      "slot": "flight",
+      "name": "Sub-Orbital Ramjet",
+      "icon": "🚀",
+      "color": "#ffae38",
+      "desc": "+18% Dive Recovery & Mach Surge",
+      "bonus": {
+        "flightMult": 0.18
+      }
+    },
+    {
+      "id": "B1",
+      "slot": "weapons",
+      "name": "Arc-Capacitor Matrix",
+      "icon": "◎",
+      "color": "#ffcf54",
+      "desc": "+15% All Repulsor & Unibeam Damage",
+      "bonus": {
+        "damageMult": 0.15
+      }
+    },
+    {
+      "id": "B2",
+      "slot": "weapons",
+      "name": "Micro-Missile Rack",
+      "icon": "✦",
+      "color": "#ff7838",
+      "desc": "+2 Simultaneous Multi-Lock Targets",
+      "bonus": {
+        "multiLock": 2,
+        "salvoMult": 0.2
+      }
+    },
+    {
+      "id": "B3",
+      "slot": "weapons",
+      "name": "Vibro-Gauntlet Coils",
+      "icon": "✊",
+      "color": "#ff4458",
+      "desc": "+25% Aerial Lunge & Hulkbuster Slam",
+      "bonus": {
+        "meleeMult": 0.25
+      }
+    },
+    {
+      "id": "C1",
+      "slot": "defense",
+      "name": "Nano-Weave Plating",
+      "icon": "⬡",
+      "color": "#42ff9c",
+      "desc": "+25% Shield Integrity & Passive Regen",
+      "bonus": {
+        "shieldMult": 0.25,
+        "hpRegen": 2.2
+      }
+    },
+    {
+      "id": "C2",
+      "slot": "defense",
+      "name": "Magnetic Grapple Amp",
+      "icon": "⛓",
+      "color": "#66f0ff",
+      "desc": "+35% Environmental Car-Throw Force",
+      "bonus": {
+        "grappleMult": 0.35
+      }
+    },
+    {
+      "id": "C3",
+      "slot": "defense",
+      "name": "J.A.R.V.I.S. Auto-Vent",
+      "icon": "◈",
+      "color": "#c46eff",
+      "desc": "+22% Arc Recharge & Weapon Cooldowns",
+      "bonus": {
+        "rechargeMult": 0.22,
+        "fireRateMult": 0.12
+      }
+    },
+    {
+      "id": "O1",
+      "slot": "overclock",
+      "name": "Plasma Overclock",
+      "icon": "☢",
+      "color": "#ff4e28",
+      "desc": "+35% Weapon Output / -15% Shield",
+      "bonus": {
+        "damageMult": 0.35,
+        "shieldMult": -0.15,
+        "overclock": 1
+      }
+    },
+    {
+      "id": "O2",
+      "slot": "overclock",
+      "name": "Scramjet Overdrive",
+      "icon": "🔥",
+      "color": "#ff7a1f",
+      "desc": "+25% Top Speed / Faster Thruster Drain",
+      "bonus": {
+        "flightMult": 0.25,
+        "rechargeMult": -0.14,
+        "overclock": 1
+      }
+    }
+  ],
+  "default_loadout_slots": [
+    {
+      "name": "Dogfighter",
+      "grid": [
+        "A1",
+        "B2",
+        "A3",
+        "C3",
+        "B1",
+        null,
+        null,
+        "O2",
+        null
+      ]
+    },
+    {
+      "name": "Boss Buster",
+      "grid": [
+        "B1",
+        "B3",
+        "O1",
+        "C1",
+        "B2",
+        "C2",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "name": "Stratosphere",
+      "grid": [
+        "A2",
+        "A3",
+        "A1",
+        "C3",
+        "C1",
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "name": "Siege Breaker",
+      "grid": [
+        "B3",
+        "C2",
+        "C1",
+        "B1",
+        "O1",
+        "B2",
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "name": "Stealth Ops",
+      "grid": [
+        "A1",
+        "C3",
+        "A2",
+        "B1",
+        null,
+        null,
+        "C1",
+        null,
+        null
+      ]
+    }
+  ],
+  "power_modes": {
+    "balanced": {
+      "id": "balanced",
+      "label": "BALANCED",
+      "short": "BAL",
+      "color": "#5cecff",
+      "flightMult": 1,
+      "rechargeMult": 1,
+      "damageMult": 1,
+      "shieldMult": 1,
+      "hpRegen": 0,
+      "desc": "Nominal arc output across flight, weapons & armor"
+    },
+    "thrusters": {
+      "id": "thrusters",
+      "label": "THRUSTERS",
+      "short": "THR",
+      "color": "#38e5ff",
+      "flightMult": 1.29,
+      "rechargeMult": 1.38,
+      "damageMult": 0.84,
+      "shieldMult": 0.92,
+      "hpRegen": 0,
+      "desc": "+29% Mach top speed (500 km/h ceiling) & +38% thruster recharge"
+    },
+    "weapons": {
+      "id": "weapons",
+      "label": "WEAPONS",
+      "short": "WPN",
+      "color": "#ff9c3b",
+      "flightMult": 0.92,
+      "rechargeMult": 0.88,
+      "damageMult": 1.36,
+      "shieldMult": 0.88,
+      "hpRegen": 0,
+      "desc": "+36% repulsor, unibeam & salvo firepower"
+    },
+    "shields": {
+      "id": "shields",
+      "label": "SHIELDS",
+      "short": "SHD",
+      "color": "#7cff9e",
+      "flightMult": 0.88,
+      "rechargeMult": 1.08,
+      "damageMult": 0.86,
+      "shieldMult": 1.58,
+      "hpRegen": 5.5,
+      "desc": "-37% incoming damage & active armor nanite regen"
+    }
+  },
+  "boss_roster": [
+    {
+      "id": "iron_monger",
+      "title": "IRON MONGER",
+      "role": "warden",
+      "hp": 920,
+      "scale": 1.86,
+      "color": "#ff8e3c",
+      "callout": "Massive arc-reactor signature detected. Iron Monger engaging!"
+    },
+    {
+      "id": "whiplash",
+      "title": "WHIPLASH MK II",
+      "role": "enforcer",
+      "hp": 780,
+      "scale": 1.52,
+      "color": "#5ceeff",
+      "callout": "High-voltage plasma whips detected. Whiplash Mark Two inbound!"
+    },
+    {
+      "id": "hammer_drones",
+      "title": "HAMMER DRONE VANGUARD",
+      "role": "wing",
+      "hp": 840,
+      "scale": 1.56,
+      "color": "#ffb84d",
+      "callout": "Hammer Industries military drone squadron locking onto your signal!"
+    },
+    {
+      "id": "crimson_dynamo",
+      "title": "CRIMSON DYNAMO",
+      "role": "warden",
+      "hp": 980,
+      "scale": 1.8,
+      "color": "#ff4438",
+      "callout": "Heavy electromagnetic shock-armor detected. Crimson Dynamo online!"
+    },
+    {
+      "id": "ultron",
+      "title": "ULTRON PRIME",
+      "role": "wing",
+      "hp": 1280,
+      "scale": 1.72,
+      "color": "#ff2838",
+      "callout": "Alert! Rogue vibranium AI signature detected. Ultron Prime is invading the network!"
+    },
+    {
+      "id": "blizzard",
+      "title": "BLIZZARD",
+      "role": "enforcer",
+      "hp": 860,
+      "scale": 1.54,
+      "color": "#78e8ff",
+      "callout": "Sub-zero cryo emitters locking on! Blizzard is freezing the airspace!"
+    },
+    {
+      "id": "madame_masque",
+      "title": "MADAME MASQUE",
+      "role": "wing",
+      "hp": 820,
+      "scale": 1.44,
+      "color": "#ffd24c",
+      "callout": "Maggia high-speed skimmer inbound — Madame Masque with stealth drones!"
+    }
+  ],
+  "boss_palettes": {
+    "iron_monger": {
+      "primary": "#46505e",
+      "secondary": "#232932",
+      "trim": "#8b95a3",
+      "glow": "#ff8e3c"
+    },
+    "whiplash": {
+      "primary": "#2b323d",
+      "secondary": "#171b22",
+      "trim": "#96a4b5",
+      "glow": "#5ceeff"
+    },
+    "hammer_drones": {
+      "primary": "#3e4b3b",
+      "secondary": "#212820",
+      "trim": "#8a9484",
+      "glow": "#ffb84d"
+    },
+    "crimson_dynamo": {
+      "primary": "#9e1620",
+      "secondary": "#24181c",
+      "trim": "#d8e0ea",
+      "glow": "#ff4438"
+    },
+    "ultron": {
+      "primary": "#9ca6b4",
+      "secondary": "#1c2028",
+      "trim": "#e2ebf5",
+      "glow": "#ff2838"
+    },
+    "blizzard": {
+      "primary": "#5ba8d6",
+      "secondary": "#162a3d",
+      "trim": "#d8f6ff",
+      "glow": "#78e8ff"
+    },
+    "madame_masque": {
+      "primary": "#242129",
+      "secondary": "#141118",
+      "trim": "#ffcf48",
+      "glow": "#ffd24c"
+    }
+  },
+  "suit_signatures": {
+    "Mark 85": {
+      "id": "mk85_lightning",
+      "name": "LIGHTNING SUPER-UNIBEAM",
+      "cd": 9,
+      "desc": "Absorbs ambient storm energy into a massive piercing beam."
+    },
+    "Rescue": {
+      "id": "rescue_pulse",
+      "name": "NANO REPAIR PULSE WAVE",
+      "cd": 10,
+      "desc": "Expanding emerald barrier heals you (+45 HP) and repairs allies."
+    },
+    "Starboost": {
+      "id": "starboost_drop",
+      "name": "ORBITAL DIVE-BOMB STRIKE",
+      "cd": 9,
+      "desc": "Blasts upward then slams down with a supersonic shock ring."
+    },
+    "Stealth": {
+      "id": "stealth_blink",
+      "name": "SHADOW AMBUSH BLINK",
+      "cd": 7,
+      "desc": "Cloaks, blinks forward 28 m, and delivers a guaranteed shock crit."
+    },
+    "Silver Centurion": {
+      "id": "cent_rail",
+      "name": "RAIL-CANNON BARRAGE",
+      "cd": 8,
+      "desc": "Triple synchronized armor-piercing rail shots along the reticle."
+    },
+    "Hulkbuster": {
+      "id": "hb_thunderclap",
+      "name": "TWIN-ARM THUNDERCLAP",
+      "cd": 7,
+      "desc": "Colossal sonic shockwave cone staggers and blasts enemies."
+    },
+    "default": {
+      "id": "arc_overburst",
+      "name": "ARC OVERBURST NOVA",
+      "cd": 8,
+      "desc": "360° repulsor energy discharge clearing nearby hostiles."
+    }
+  }
+}
