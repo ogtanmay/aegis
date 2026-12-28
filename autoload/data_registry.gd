@@ -28,11 +28,11 @@ const GENERATED_PATHS := {
 
 
 func _ready() -> void:
-	var suits_doc := _read_json("res://data/suits.json")
+	var suits_doc: Variant = _read_json("res://data/suits.json")
 	if typeof(suits_doc) == TYPE_DICTIONARY:
 		suits = suits_doc.get("suits", [])
 
-	var catalogs := _read_json("res://data/catalogs.json")
+	var catalogs: Variant = _read_json("res://data/catalogs.json")
 	if typeof(catalogs) == TYPE_DICTIONARY:
 		campaign_missions = catalogs.get("campaign_missions", [])
 		tony_outfits = catalogs.get("tony_outfits", [])

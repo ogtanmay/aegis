@@ -112,7 +112,7 @@ func fire_primary() -> void:
 	pilot.suit_rig.fire_amount = 1.0
 
 	var spec := GameState.get_current_suit()
-	var double_pulse := (spec.get("title", "") == "Pulsar" and pulse_count % 3 == 0)
+	var double_pulse: bool = (str(spec.get("title", "")) == "Pulsar" and pulse_count % 3 == 0)
 	var hit := _trace_aim(115.0)
 	var muzzle := pilot.global_position + Vector3(0, 1.35, 0)
 	var dmg := (28.0 * (2.0 if double_pulse else 1.0)) * _damage_mult()
@@ -198,7 +198,7 @@ func trigger_signature() -> void:
 		GameState.notify("Signature recharging  /  %.1fs" % float(cooldowns["signature"]), 0.9)
 		return
 	var spec := GameState.get_current_suit()
-	var sig := DataRegistry.get_signature_for_suit(spec.get("title", ""))
+	var sig: Dictionary = DataRegistry.get_signature_for_suit(str(spec.get("title", "")))
 	var cd := float(sig.get("cd", 8.0))
 	cooldowns["signature"] = cd
 	var origin := pilot.global_position + Vector3(0, 1.35, 0)
@@ -224,7 +224,8 @@ func trigger_signature() -> void:
 			AudioManager.play_sonic_boom()
 			damage_dealt.emit(origin, 18.0, dmg * 1.1, "shock")
 		"stealth_blink":
-			var blink_dist := minf(28.0, origin.distance_to(hit["point"]) - 2.0)
+			var hit_pt: Vector3 = hit["point"]
+			var blink_dist: float = minf(28.0, origin.distance_to(hit_pt) - 2.0)
 			pilot.global_position += pilot.get_aim_dir() * maxf(0.0, blink_dist)
 			_spawn_wave(pilot.global_position + Vector3(0, 1.2, 0), 14.0, Color(0.35, 0.92, 1.0), 0.35)
 			AudioManager.play_trick("dash")

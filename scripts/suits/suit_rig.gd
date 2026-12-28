@@ -64,9 +64,9 @@ func _build_base_materials() -> void:
 func _build_glb_or_fallback() -> void:
 	var glb_path := "res://assets/models/titan.glb"
 	if ResourceLoader.exists(glb_path):
-		var packed := load(glb_path)
+		var packed: Resource = load(glb_path)
 		if packed is PackedScene:
-			glb_instance = packed.instantiate()
+			glb_instance = (packed as PackedScene).instantiate() as Node3D
 			glb_instance.name = "TitanGLB"
 			model_root.add_child(glb_instance)
 			return
@@ -218,7 +218,7 @@ func apply_suit(index: int) -> void:
 			shield_mesh.mesh.material.set_shader_parameter("ink", glow_col)
 
 	var flags: Dictionary = suit_spec.get("flags", {})
-	var show_wings := suit_spec.get("title", "") in ["Manta", "Seraph", "Stratos", "Eclipse", "Prism", "Comet", "Starboost", "Rescue", "Mark 85", "Mark 86", "Model 51"]
+	var show_wings: bool = str(suit_spec.get("title", "")) in ["Manta", "Seraph", "Stratos", "Eclipse", "Prism", "Comet", "Starboost", "Rescue", "Mark 85", "Mark 86", "Model 51"]
 	for w in wing_pivots:
 		w.visible = show_wings or bool(flags.get("nano", false))
 

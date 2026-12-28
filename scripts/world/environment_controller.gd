@@ -12,7 +12,7 @@ var is_storm_active: bool = false
 
 func _ready() -> void:
 	world_env = WorldEnvironment.new()
-	var env := load("res://resources/default_env.tres")
+	var env: Resource = load("res://resources/default_env.tres")
 	if env is Environment:
 		world_env.environment = env.duplicate(true)
 	add_child(world_env)

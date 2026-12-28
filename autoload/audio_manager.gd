@@ -163,12 +163,12 @@ func _fill_sfx(gain: float) -> void:
 		var idx := _active_sfx.size() - 1
 		while idx >= 0:
 			var s: Dictionary = _active_sfx[idx]
-			var u: float = s["t"] / maxf(0.001, s["dur"])
+			var u: float = float(s["t"]) / maxf(0.001, float(s["dur"]))
 			if u >= 1.0:
 				_active_sfx.remove_at(idx)
 				idx -= 1
 				continue
-			var freq := lerpf(s["f0"], s["f1"], u)
+			var freq: float = lerpf(float(s["f0"]), float(s["f1"]), u)
 			s["phase"] = fmod(float(s["phase"]) + freq * dt, 1.0)
 			var env := (1.0 - u) * (1.0 - u)
 			var v := 0.0

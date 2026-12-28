@@ -94,9 +94,9 @@ func _build_stark_tower() -> void:
 	tower_root.name = "StarkTower"
 	var glb_path := "res://assets/models/tower.glb"
 	if ResourceLoader.exists(glb_path):
-		var packed := load(glb_path)
+		var packed: Resource = load(glb_path)
 		if packed is PackedScene:
-			var inst := packed.instantiate()
+			var inst: Node = (packed as PackedScene).instantiate()
 			inst.position = Vector3(0, 0, -40)
 			tower_root.add_child(inst)
 	else:
@@ -225,7 +225,9 @@ func damage_area(origin: Vector3, radius: float, amount: float) -> int:
 	for b in buildings:
 		if bool(b["collapsed"]):
 			continue
-		var dist := origin.distance_to(b["pos"]) - maxf(b["size"].x, b["size"].z) * 0.45
+		var b_pos: Vector3 = b["pos"]
+		var b_size: Vector3 = b["size"]
+		var dist: float = origin.distance_to(b_pos) - maxf(b_size.x, b_size.z) * 0.45
 		if dist <= radius:
 			b["hp"] = float(b["hp"]) - amount
 			hits += 1
