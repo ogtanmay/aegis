@@ -44,3 +44,8 @@ test/*
 !test/*.mjs
 models/blender/**/renders/
 models/blender/v21/titan/preview/
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/app/src/main/assets/index.html
