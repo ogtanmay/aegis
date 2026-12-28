@@ -6,7 +6,7 @@ export const MENU_GROUPS=[
   {
     id:'missions',
     label:'Missions',
-    ids:['start','patrol','arena','invasion','course']
+    ids:['start','freeFlight','patrol','arena','invasion','course']
   },
   {
     id:'events',

@@ -11,8 +11,18 @@ button:active{transform:translateY(2px) scale(.97)}button:focus-visible{outline:
 #vignette,#flash,#hud{pointer-events:none}
 #vignette{display:none}
 #flash{background:#ffdfb4;opacity:0}
-body[data-mode=play] #menu,body[data-mode=hall] #menu,body:not([data-mode=play]) #hud,body:not([data-mode=hall]) #hallHud,body:not([data-mode=pause]) .paused,body:not([data-mode=home]) :is(.picker,#inspect,.inspectTools,#gallery,#patrol,#arena),body[data-mode=pause] h1,body[data-mode=boot] :is(#course,#grandPrix,#starkTowerBtn,#arcticBtn),body:not(.patrol) .vital,body.knocked #hud,body:not(.knocked) #ko,body:not([data-mode=play]) #ko{display:none}
+body[data-mode=play] #menu,body[data-mode=hall] #menu,body:not([data-mode=play]) #hud,body:not([data-mode=hall]) #hallHud,body:not([data-mode=pause]) .paused,body:not([data-mode=home]) :is(.picker,#inspect,.inspectTools,#gallery,#patrol,#arena),body[data-mode=pause] h1,body[data-mode=boot] :is(#course,#grandPrix,#starkTowerBtn,#arcticBtn),body:not(.patrol) .vital,body.knocked #hud,body:not(.knocked) #ko,body:not([data-mode=play]):not([data-mode=hall]) #campaignHud,body:not([data-mode=play]) #ko{display:none}
+#campaignHud{position:fixed;z-index:7;top:clamp(72px,9vh,112px);left:clamp(14px,3vw,42px);width:min(360px,calc(100vw - 28px));padding:14px 16px 15px;border:1px solid #89e8ff58;border-top:2px solid var(--cyan);background:linear-gradient(145deg,#061321f2,#07111df0);box-shadow:0 14px 35px #0009;pointer-events:auto;color:#f5fbff}
+#campaignHud[hidden]{display:none}
+.campaign-kicker{display:flex;justify-content:space-between;gap:10px;color:var(--gold);font-size:9px;letter-spacing:.16em;text-transform:uppercase}
+#campaignLocation{color:#9db2c3;text-align:right}
+#campaignTitle{display:block;margin-top:8px;font:800 20px/1.15 Display,Type,monospace;letter-spacing:.045em;text-transform:uppercase}
+#campaignObjective,#campaignLine{margin:8px 0 0;font-size:12px;line-height:1.55;letter-spacing:.015em;text-transform:none}
+#campaignLine{color:#b8d8e8;border-top:1px solid #c8e7f018;padding-top:8px}
+#campaignAction{margin-top:12px;width:100%;min-height:40px;justify-content:flex-start;padding:9px 12px;border:1px solid #ffbd5280;border-left:3px solid var(--gold);background:#152130;color:#ffe2a8;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+#campaignAction:hover,#campaignAction:focus-visible{background:#283746;border-color:var(--gold)}
 #hallHud{position:fixed;inset:0;pointer-events:none;z-index:5}
+body[data-campaign=workshop] :is(.hall-top .brand,.hall-wings,#hallStatus,#hallPrompt,#hallWardrobeWrap,#hallConsole){display:none!important}
 .hall-top{position:absolute;top:4.4vh;left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .hall-wings{display:flex;gap:6px;pointer-events:auto}
 #hallExit,.hall-modes button,.hall-wings button{pointer-events:auto;padding:9px 14px;gap:8px;border-radius:6px;background:linear-gradient(155deg,#b6daff2c,#c3dfff0c),#08131dd9;border:1px solid #d5e0ed40;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
