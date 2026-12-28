@@ -67,7 +67,8 @@
    <button type="button" role="tab" data-menu-tab="locations" aria-selected="false"><span>Locations</span></button>
   </nav>
   <div class="actions">
-   <button id="start" data-group="missions" disabled><span>Starting systems</span><small>Explore the city</small><i><svg aria-hidden="true"><use href="#i-flight"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="start" data-group="missions" disabled><span>Starting systems</span><small>Build your first suit</small><i><svg aria-hidden="true"><use href="#i-core"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
+   <button id="freeFlight" data-group="missions"><span>Free flight</span><small>Explore the city</small><i><svg aria-hidden="true"><use href="#i-flight"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
    <button id="patrol" data-group="missions"><span>City patrol</span><small>Fight street gangs</small><i><svg aria-hidden="true"><use href="#i-badge"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
    <button id="arena" data-group="missions"><span>Combat sim</span><small>Wave endurance</small><i><svg aria-hidden="true"><use href="#i-core"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
    <button id="invasion" data-group="missions"><span>Invasion</span><small>Close the rift</small><i><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 20a9.5 9.5 0 1 1 10 0M5 12a7 7 0 1 1 14 0M12 9v13m-4-7 4-6 4 6"/></svg></i><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -152,6 +153,13 @@
  </div>
  <div id="hallPrompt"></div>
 </section>
+<aside id="campaignHud" hidden aria-label="Story campaign mission" aria-live="polite" aria-atomic="true">
+ <div class="campaign-kicker"><span id="campaignChapter"></span><span id="campaignLocation"></span></div>
+ <strong id="campaignTitle"></strong>
+ <p id="campaignObjective"></p>
+ <p id="campaignLine" hidden></p>
+ <button id="campaignAction" type="button" hidden></button>
+</aside>
 <div id="ride" hidden><span id="rideChoice" hidden><kbd>Y</kbd> Next ride</span><kbd>Enter</kbd><span></span></div>
 <div id="hud">
  <div id="frostHud" aria-hidden="true"></div>

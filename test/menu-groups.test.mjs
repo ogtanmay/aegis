@@ -4,7 +4,7 @@ import {MENU_GROUPS,getGroupForAction,resolveNextGroup,mountMenuGroups} from '..
 
 test('Main menu groups contain exact requested mode groupings',()=>{
   assert.equal(MENU_GROUPS.length,3)
-  assert.deepEqual(MENU_GROUPS[0].ids,['start','patrol','arena','invasion','course'])
+  assert.deepEqual(MENU_GROUPS[0].ids,['start','freeFlight','patrol','arena','invasion','course'])
   assert.deepEqual(MENU_GROUPS[1].ids,['pier','grandPrix'])
   assert.deepEqual(MENU_GROUPS[2].ids,['starkTowerBtn','arcticBtn'])
 })

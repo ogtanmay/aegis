@@ -7,10 +7,30 @@ export function invasionHud(camera){
  root.innerHTML=`
  <div class="iv33-title"><span></span><b></b><div>${'<i></i>'.repeat(6)}</div></div>
  <div class="iv33-contact"><span></span><i></i></div>
+ <section class="iv33-story" aria-label="Mission radio dialogue" aria-live="polite" aria-atomic="true" hidden>
+  <div><span class="iv33-speaker"></span><button class="iv33-dismiss" type="button" aria-label="Dismiss mission dialogue">DISMISS</button></div>
+  <p></p>
+ </section>
  <div class="iv33-win"><span>BREACH SEALED</span><strong>Invasion stopped</strong><small></small><div class="iv33-again">Restart invasion</div></div>`
  const title=root.querySelector('.iv33-title'),label=title.firstElementChild,value=title.children[1]
  const bars=Array.from(title.querySelectorAll('i'))
  const win=root.querySelector('.iv33-win'),contact=root.querySelector('.iv33-contact')
+ const story=root.querySelector('.iv33-story'),speaker=story.querySelector('.iv33-speaker'),dialogue=story.querySelector('p')
+ let storyUntil=0,storyDismissed=false,lastLinks=6,lastPhase='idle',openingIndex=0
+ const opening=[
+  ['TOWER CONTROL','Unknown breach over the city. Multiple hostile contacts just came through.'],
+  ['AEGIS','I see them. Point me at the shield source.'],
+  ['TOWER CONTROL','Six relays are feeding the central tower. Break the network, then hit the core.'],
+  ['AEGIS','Copy. Keep the evacuation route clear.']
+ ]
+ function say(name,line,age,duration=5){
+  if(storyDismissed)return
+  speaker.textContent=name
+  dialogue.textContent=line
+  storyUntil=age+duration
+  story.hidden=false
+ }
+ root.querySelector('.iv33-dismiss').addEventListener('click',()=>{storyDismissed=true;story.hidden=true})
  const marks=Array.from({length:10},()=>{
     const marker=document.createElement('div')
     marker.className='iv33-mark'
@@ -24,7 +44,10 @@ export function invasionHud(camera){
  // clipped title on the first hit can stall a frame on desktop Chrome.
  const levels=new Float64Array(6)
  let then=-1,lock=null,ship=null,ttl=0
- function reset(){root.hidden=true;then=-1;lock=null;ship=null;ttl=0}
+ function reset(){
+   root.hidden=true;then=-1;lock=null;ship=null;ttl=0
+   storyUntil=0;storyDismissed=false;lastLinks=6;lastPhase='idle';story.hidden=true;openingIndex=0
+ }
  reset()
  function paint(towers,phase,eye,links,kills,age,portal,units,charge,elapsed){
    if(age-then<1/36&&phase===root.dataset.phase)return
@@ -34,10 +57,34 @@ export function invasionHud(camera){
    root.dataset.phase=phase
    contact.hidden=true
    if(phase==='won'){
+     if(lastPhase!=='won')say('TOWER CONTROL','City secure. The signal that opened the breach is still out there.',age,7)
+     lastPhase=phase;lastLinks=links
      win.lastElementChild.textContent=document.body.classList.contains('touch33')?'Pause  /  Restart invasion':'R  /  Restart invasion'
      win.querySelector('small').textContent=kills+' eliminated  /  '+Math.floor(age/60)+':'+String(Math.floor(age%60)).padStart(2,'0')
      return
    }
+   if(lastPhase!=='idle'&&phase!==lastPhase){
+     if(phase==='core'){
+       openingIndex=opening.length
+       say('TOWER CONTROL','Shield is down. Hit the exposed core before it recharges.',age,6)
+     }else if(phase==='closing'){
+       openingIndex=opening.length
+       say('AEGIS','Core offline. The rift is collapsing—clearing the blast zone.',age,6)
+     }else if(phase==='feed'&&towers[6]?.restored){
+       openingIndex=opening.length
+       say('TOWER CONTROL','Failsafe activated. Three new relays just came online—find them, fast.',age,6)
+     }
+   }
+   if(lastLinks>links&&links>0&&!towers[6]?.restored){
+     openingIndex=opening.length
+     say('TOWER CONTROL','Relay offline. The shield is weakening—keep moving.',age,4.5)
+   }
+   if(storyUntil&&age>=storyUntil)story.hidden=true
+   if(!storyDismissed&&openingIndex<opening.length&&age>=[.6,4.1,7.8,11.6][openingIndex]){
+     const [name,line]=opening[openingIndex++]
+     say(name,line,age,3.25)
+   }
+   lastPhase=phase;lastLinks=links
    const closing=phase==='closing',core=towers[6]
    const second=links>0&&core.restored,total=second?3:6
    const incoming=second&&towers.some(t=>t.flight)

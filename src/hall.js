@@ -3,6 +3,7 @@ import {streetKit} from './people21.js'
 import {assemblyDuration} from './assembly.js'
 import {TONY_OUTFITS,resolveTonyOutfit,cycleTonyOutfit,loadTonyOutfitId,saveTonyOutfitId} from './stark-outfits.js'
 import {createTonyNewOutfitModel} from './tony-new-outfit-model.js'
+import {createCampaignWorkshop} from './campaign-workshop.js'
 
 const {sin,cos,min,max,sqrt,PI}=Math
 const TAU=2*PI,clamp=(x,a,b)=>max(a,min(b,x))
@@ -721,7 +722,7 @@ export function createTonyNpc(parent,initialOutfitId){
   }
 }
 
-export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environment,onEnter,onEquip,onLaunch,onExit,onOutfitChange,sound}){
+export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environment,onEnter,onEquip,onLaunch,onExit,onOutfitChange,onSuitUp,sound}){
   const scene=new T.Scene()
   scene.background=new T.Color(0x070d16)
   scene.fog=new T.FogExp2(0x070d16,.021)
@@ -733,6 +734,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   const camera=new T.PerspectiveCamera(62,1,.1,95)
   const room=new T.Group()
   scene.add(room)
+  let campaignWorkshop=null,campaignWorkshopActive=false
+  function getCampaignWorkshop(){return campaignWorkshop??=createCampaignWorkshop(scene)}
 
   scene.add(new T.HemisphereLight(0xa4d4ff,0x141e2d,1.35))
   const key=new T.DirectionalLight(0xe6f6ff,2.2)
@@ -1329,8 +1332,29 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     syncStatus()
   }
 
-  function enter(currentSuit=0){
+  function beginCampaignWorkshop(){
+    if(!active)return false
+    campaignWorkshopActive=true
+    const workshop=getCampaignWorkshop()
+    room.visible=false;workshop.reset();workshop.setVisible(true)
+    scene.background.setHex(0x090b0c);scene.fog.color.setHex(0x15191a);scene.fog.density=.052
+    return true
+  }
+
+  function advanceCampaignBuild(){
+    if(!active||!campaignWorkshopActive)return {done:false,index:0}
+    return getCampaignWorkshop().advance()
+  }
+
+  function enter(currentSuit=0,{campaign=false}={}){
     active=true
+    campaignWorkshopActive=!!campaign
+    room.visible=!campaignWorkshopActive
+    if(campaignWorkshopActive){const workshop=getCampaignWorkshop();workshop.reset();workshop.setVisible(true)}
+    else campaignWorkshop?.setVisible(false)
+    scene.background.setHex(campaignWorkshopActive?0x090b0c:0x070d16)
+    scene.fog.color.setHex(campaignWorkshopActive?0x15191a:0x070d16)
+    scene.fog.density=campaignWorkshopActive ? .052 : .021
     if(hero?.root?.parent&&hero.root.parent!==scene)savedHeroParent=hero.root.parent
     selectedSuit=(currentSuit+suits.length)%suits.length
     wearingSuit=false
@@ -1346,20 +1370,29 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
     syncOutfitTabs()
     setWardrobeOpen(false)
     onEnter?.()
-    if(typeof document!=='undefined')document.body.dataset.mode='hall'
-    announce(`Welcome to the Hall of Armor · ${suits.length} bays online`,2.0)
+    if(typeof document!=='undefined'){
+      document.body.dataset.mode='hall'
+      if(campaignWorkshopActive)document.body.dataset.campaign='workshop'
+      else delete document.body.dataset.campaign
+    }
+    announce(campaignWorkshopActive?'CAVE WORKSHOP · Build the first prototype':`Welcome to the Hall of Armor · ${suits.length} bays online`,2.0)
     syncPrompt()
   }
 
   function exit(){
     if(!active)return
     active=false
+    campaignWorkshopActive=false;campaignWorkshop?.setVisible(false);room.visible=true
+    scene.background.setHex(0x070d16);scene.fog.color.setHex(0x070d16);scene.fog.density=.021
     keys.clear();lastMouseX=lastMouseY=null;edgePanX=0
     gantryRingA.visible=gantryRingB.visible=false
     setWardrobeOpen(false)
     if(compareEl)compareEl.hidden=true
     releaseLiveHero()
-    if(typeof document!=='undefined'&&document.pointerLockElement)document.exitPointerLock()
+    if(typeof document!=='undefined'){
+      delete document.body.dataset.campaign
+      if(document.pointerLockElement)document.exitPointerLock()
+    }
     onExit?.()
   }
 
@@ -1453,6 +1486,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
   function update(dt,renderer){
     if(!active)return
     hallTime+=dt
+    if(campaignWorkshopActive)campaignWorkshop?.update(dt)
     holoGlobe.rotation.y+=dt*.65
     holoRing.rotation.z-=dt*.45
     holoRingOuter.rotation.y+=dt*.36
@@ -1478,6 +1512,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
       gantryRingB.position.y=1.95-u*1.7
       gantryRingA.scale.setScalar(.85+.3*sin(u*PI))
       gantryRingB.scale.setScalar(1.1-.25*sin(u*PI))
+      if(suitUpTimer===0)onSuitUp?.(selectedSuit,{campaign:campaignWorkshopActive})
       const step=Math.floor(u*5)
       if(step>latchStep){latchStep=step;sound?.latch?.(step%4)}
       if(!hero?.root)armoredFallback.scale.setScalar(.92+.08*T.MathUtils.smoothstep(u,0,.55))
@@ -1603,6 +1638,8 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
   function dispose(){
     releaseLiveHero()
+    campaignWorkshop?.dispose()
+    campaignWorkshop=null
     if(typeof document!=='undefined'){
       document.getElementById('hallOutfitToggle')?.removeEventListener('click',onWardrobeToggleClick)
     }
@@ -1616,7 +1653,7 @@ export function createHall({suits,finishes,statue,hero,canvas:gameCanvas,environ
 
   return {
     enter,exit,update,dispose,setWing,setOutfit,cycleOutfit,triggerSuitUp,stepOutOfArmor,
-    cycleShowcasePose,cycleLightingMood,setWardrobeOpen,toggleWardrobe,
+    beginCampaignWorkshop,advanceCampaignBuild,cycleShowcasePose,cycleLightingMood,setWardrobeOpen,toggleWardrobe,
     get active(){return active},
     get wing(){return wing},
     get selectedSuit(){return selectedSuit},

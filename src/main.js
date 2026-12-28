@@ -62,6 +62,7 @@ import {shouldBlockDirectEnterSkill,shouldBlockDirectSkillKey,shouldBlockRivalsO
 import {pickLockTarget,SKILL_TARGET_LOCK_RANGE} from './target-lock.js'
 import {pilotActions} from './pilot-actions.js'
 import {createHall} from './hall.js'
+import {createCampaign, CAMPAIGN_MISSIONS} from './campaign.js'
 import {createGantry} from './gantry.js'
 import {createJarvisVisor} from './jarvis-visor.js'
 import {createRivalsSystem} from './rivals.js'
@@ -78,6 +79,8 @@ import {createRadialWheel} from './radial-wheel.js'
 import {createPhotoMode} from './photo-mode.js'
 import {buildSkillList,createSkillWheel} from './skill-wheel.js'
 async function launch(){
+ const campaign=createCampaign()
+ let campaignRun=null,campaignFlightTime=0,campaignLastMessage=0,campaignPatrolClears=0,campaignReadyToSuit=false,campaignActionKind=''
  const model=readOptions()
  const [view]=await Promise.all([makeView(canvas,model.video),prepare19()])
  const {scene,camera}=view
@@ -365,6 +368,73 @@ async function launch(){
  const direction=(a,b)=>new V(-Math.sin(a)*Math.cos(b),Math.sin(b),-Math.cos(a)*Math.cos(b))
  function eye(){return pos.clone().addScaledVector(up,1.03)}
  function notify(text,seconds=2){by('status').textContent=text;notice=seconds}
+ const campaignCard=by('campaignHud'),chapterEl=by('campaignChapter'),locationEl=by('campaignLocation'),campaignTitleEl=by('campaignTitle'),objectiveEl=by('campaignObjective'),campaignLineEl=by('campaignLine'),campaignActionEl=by('campaignAction')
+ function syncCampaignMenu(){
+   if(mode==='pause'||!by('start'))return
+   const mission=campaign.current
+   by('start').firstElementChild.textContent=mission?(campaign.completeCount?'Continue · '+mission.title:'Start Campaign'):'Replay Campaign'
+   by('start').querySelector('small').textContent=mission?mission.chapter+' · '+mission.location:'Run the story again'
+ }
+ function showCampaignCard(mission,line='',action='',kind=''){
+   if(!campaignCard)return
+   chapterEl.textContent=mission.chapter
+   locationEl.textContent=mission.location
+   campaignTitleEl.textContent=mission.title
+   objectiveEl.textContent=mission.objective
+   campaignLineEl.textContent=line
+   campaignLineEl.hidden=!line
+   campaignActionEl.textContent=action
+   campaignActionEl.hidden=!action
+   campaignActionKind=kind
+   campaignCard.hidden=false
+ }
+ function hideCampaignCard(){if(campaignCard)campaignCard.hidden=true;campaignActionKind=''}
+ function completeCampaignMission(id,title,line){
+   if(!campaign.complete(id))return false
+   campaignRun=null;campaignFlightTime=0;campaignReadyToSuit=false
+   syncCampaignMenu()
+   const previous=CAMPAIGN_MISSIONS.find(m=>m.id===id)
+   showCampaignCard({...previous,chapter:previous.chapter+' · COMPLETE',title:title||previous.title,objective:campaign.current?`Next: ${campaign.current.title}. Return to the mission board to continue.`:'Story campaign complete. The city is yours.',location:previous.location},line,'Return to mission board','return')
+   return true
+ }
+ function startCampaign(){
+   if(mode==='pause'){play();return}
+   if(mode!=='home')return
+   if(!campaign.current){campaign.reset();syncCampaignMenu()}
+   const mission=campaign.current
+   if(mission.id==='workshop'){
+     campaignRun='workshop';campaignReadyToSuit=false;hall.enter(0,{campaign:true})
+     showCampaignCard(mission,'The blast has passed. Build a way out—one piece at a time.','Install the arc core','build')
+   }else if(mission.id==='flight'){
+     launchCampaignFlight()
+   }else if(mission.id==='convoy'){
+     launchCampaignConvoy()
+   }else if(mission.id==='monger'){
+     launchCampaignMonger()
+   }else if(mission.id==='riftfall'){
+     campaignRun='riftfall';by('invasion').click()
+   }
+ }
+ function campaignAction(){
+   if(campaignActionKind==='build'){
+     if(!campaignReadyToSuit){
+       const result=hall.advanceCampaignBuild()
+       const labels=['Fit the chest frame','Attach the arm and leg plates','Build the helmet and boots','Suit up in the prototype']
+       const lines=['The arc core is stable. Plate the frame around it.','The frame holds. Add the hand-built limbs and gauntlets.','Almost there. Seal the helmet and fit the flight boots.','The parts are ready. Step into the first prototype.']
+       if(result.done){campaignReadyToSuit=true;campaignLineEl.textContent=lines[3];campaignActionEl.textContent=labels[3]}
+       else{campaignLineEl.textContent=lines[result.index-1];campaignActionEl.textContent=labels[result.index-1]}
+       return
+     }
+     campaignReadyToSuit=false;campaignActionKind=''
+     campaignLineEl.textContent='Hydraulics locked. The armor is coming together.';campaignActionEl.hidden=true
+     hall.triggerSuitUp(0)
+   }else if(campaignActionKind==='return'){
+     if(hall.active)hall.exit()
+     else if(mode==='play')menu()
+     hideCampaignCard();syncCampaignMenu()
+   }
+ }
+ campaignActionEl?.addEventListener('click',campaignAction)
  function resetSpecialty(){
    nanoGunTime=nanoGunCD=nanoGunShot=nanoGunPose=nanoGunRounds=0
    nanoRocketTime=nanoRocketCD=nanoRocketShot=nanoRocketPose=0
@@ -805,9 +875,9 @@ async function launch(){
    bosses?.clear();legion?.clear();prehensile?.reset();veronica?.reset();atmosphere?.reset();rivals?.reset();jarvisVoice?.clearAlert();dynamicEvents?.clear()
    clearKeys();course.clear();f1.clear();arena.clear();actions.clear();records.resetSession();reset(false)
    mode='home';document.body.dataset.mode=mode
+   campaignRun=null;campaignFlightTime=0;hideCampaignCard()
    manual.hide()
-   by('start').firstElementChild.textContent='Free flight'
-   by('start').querySelector('small').textContent='Explore the city'
+   syncCampaignMenu()
    by('course').querySelector('small').textContent='Race the clock'
    by('course').querySelector('span').textContent='Gate run'
    scene.userData.speedLines=0;by('flash').style.opacity=0
@@ -837,7 +907,8 @@ async function launch(){
    by('sound').title=enabled?'Mute sound [M]':'Enable sound [M]'
    by('waves').setAttribute('d',enabled?'M15 8q4 4 0 8m3-11q7 7 0 14':'M16 9l6 6m0-6-6 6')
  }
- by('start').onclick=()=>play()
+ by('start').onclick=startCampaign
+ by('freeFlight').onclick=()=>{if(mode==='pause')play();else if(mode==='home')play()}
  by('pier').onclick=()=>{if(mode==='home'){play();visitPier()}}
  by('grandPrix').onclick=()=>{play();visitGrandPrix(true,true)}
  function freeRoam(){return !actions.dead&&!course.active&&!f1.active&&!f1.driving&&!actions.incidents.active&&!invasion.active}
@@ -929,6 +1000,7 @@ async function launch(){
      if(label)label.textContent='Initializing rift & city defenses…'
      await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,16)))
      play(false,true,false,false,true)
+     if(campaignRun==='riftfall')showCampaignCard(campaign.current,'The relay network is feeding the breach. Destroy the relays, then attack the exposed core.','','')
      await new Promise(r=>requestAnimationFrame(()=>r()))
    }finally{
      if(loader)loader.hidden=true
@@ -1064,9 +1136,10 @@ async function launch(){
  bosses=createBossSystem(scene,{
    land,fx,sound,notify,voice:speakLine,
    hitPlayer:absorbIncomingHit,
-   onDefeat:()=>{
+   onDefeat:title=>{
      actions.heal(45);power=1;rivals?.onKill(2);ultronGlitchTimer=0
      legion?.setHijacked?.(false)
+     if(campaignRun==='monger'&&String(title).toUpperCase().includes('IRON MONGER'))completeCampaignMission('monger','Iron Monger defeated','The weapons run was only the beginning. The rift over Northstar City is the next threat.')
    },
    onBossEffect:(kind,data)=>{
      if(kind==='ultron_hack'){
@@ -1461,6 +1534,41 @@ async function launch(){
    getHostiles:hostiles,
    onShake:(s,g)=>{shake=Math.max(shake,s);glare=Math.max(glare,g)}
  })
+ function launchCampaignFlight(){
+   campaignRun='flight';campaignFlightTime=0;campaignLastMessage=0
+   play(false,true,false,false,false)
+   showCampaignCard(campaign.current,'The prototype is yours. Find clean air above the rooftops.','Starting flight test.','')
+ }
+ function launchCampaignConvoy(){
+   campaignRun='convoy';campaignPatrolClears=0
+   arena.clear();bosses.clear()
+   play(false,true,true,false,false)
+   campaignPatrolClears=actions.incidents.stats().clears
+   showCampaignCard(campaign.current,'The convoy is moving through the district. Clear the hostiles before it reaches the city.','','')
+ }
+ function launchCampaignMonger(){
+   campaignRun='monger';arena.clear();course.clear();f1.clear()
+   play(false,true,true,false,false)
+   streetStart();pitch=-.05;flying=true;landed=false;pos.y+=2.4
+   bosses.clear();bosses.spawn('iron_monger',pos,yaw)
+   showCampaignCard(campaign.current,'Obadiah has taken the heavy armor. Break the reactor plating and stop him.','','')
+ }
+ function updateCampaign(dt){
+   if(campaignRun==='flight'){
+     if(flying&&pos.y>=120&&vel.length()>5)campaignFlightTime+=dt
+     else campaignFlightTime=0
+     if(time-campaignLastMessage>.5){
+       campaignLastMessage=time
+       const progress=Math.min(5,campaignFlightTime).toFixed(1)
+       campaignLineEl.textContent=`Stable altitude · ${progress} / 5.0 seconds`
+     }
+     if(campaignFlightTime>=5)completeCampaignMission('flight','Flight test complete','The prototype holds together. A weapons shipment is moving through the city.')
+   }else if(campaignRun==='convoy'&&actions.incidents.stats().clears>campaignPatrolClears){
+     completeCampaignMission('convoy','The convoy is stopped','The weapons are secured. A hostile armor signature is heading for Stark Industries.')
+   }else if(campaignRun==='riftfall'&&invasion.won){
+     completeCampaignMission('riftfall','The rift is sealed','The city is safe for now. The campaign is complete.')
+   }
+ }
  function launchBossFight(){
    arena.clear();course.clear();f1.clear()
    play(false,false,true,false,false)
@@ -1487,8 +1595,11 @@ async function launch(){
  const hall=createHall({suits,finishes,sound,hero,canvas,statue:i=>bay.statue?.(i)??null,environment:bay.scene.environment,
    onEquip:i=>{setSuit(i,false,true);notify(suits[i].title+'   /   Equipped',1.0)},
    onOutfitChange:o=>{prehensile?.setOutfit(o.id,{persist:false,silent:true})},
+   onSuitUp:(i,{campaign:prologue=false}={})=>{
+     if(prologue&&campaignRun==='workshop')completeCampaignMission('workshop','Prototype assembled','The first suit is ready. Exit to the board and launch the flight test.')
+   },
    onLaunch:m=>{document.body.dataset.mode='home';if(m==='boss')launchBossFight();else by(m)?.click()},
-   onExit:()=>{document.body.dataset.mode=mode}})
+   onExit:()=>{document.body.dataset.mode=mode;syncCampaignMenu()}})
  if(by('hallBtn'))by('hallBtn').onclick=()=>{if(mode==='home')hall.enter(suit)}
  if(by('hallExit'))by('hallExit').onclick=()=>hall.exit()
  if(by('hallPoseBtn'))by('hallPoseBtn').onclick=()=>hall.cycleShowcasePose()
@@ -1507,6 +1618,10 @@ async function launch(){
  const visor=createJarvisVisor({camera,sound,notify})
  function visorOff(){if(visor.active){visor.set(false,true);if(!prehensile?.active)hero.root.visible=true}}
  by('retry').onclick=()=>{
+   if(campaignRun==='flight'){launchCampaignFlight();return}
+   if(campaignRun==='convoy'){launchCampaignConvoy();return}
+   if(campaignRun==='monger'){launchCampaignMonger();return}
+   if(campaignRun==='riftfall'){by('invasion').click();return}
    const retryBossId=!invasion.active&&!arena.active&&bosses?.active?bosses.lastId:null
    play(false,true,!!retryBossId||actions.incidents.active)
    if(retryBossId){
@@ -3149,7 +3264,7 @@ async function launch(){
      ()=>touch.enabled?[]:[deckFight.preflight(),...invasion.prepare()])
  }
  if(!stepping)preflight()
- by('start').disabled=false;by('start').firstElementChild.textContent='Free flight'
+ by('start').disabled=false;syncCampaignMenu()
  document.body.dataset.mode=mode
  if(!stepping&&new URLSearchParams(location.search).get('autostart')==='1')play()
  function drawMeter(dt){
@@ -3394,9 +3509,10 @@ async function launch(){
            dt,time,kit,pos,hp:combatHp,
            freeRoam:mode==='play'&&activeMap==='city'&&actions.incidents.active&&!invasion.active&&!course.active&&!arena.active&&!bosses.active&&!pier.riding&&!prehensile.active
          })
-         gantry.update(dt,time,pos,flying,landed)
-       }
-       if(externalFight()!==encounterVisible){
+       gantry.update(dt,time,pos,flying,landed)
+     }
+     if(mode==='play')updateCampaign(dt)
+     if(externalFight()!==encounterVisible){
          encounterVisible=!encounterVisible
          document.body.classList.toggle('encounter33',encounterVisible)
        }
