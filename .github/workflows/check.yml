@@ -41,23 +41,22 @@ jobs:
           stdbuf -oL -eL godot --headless --verbose --audio-driver Dummy --path . --import &
           GPID=$!
           START=$SECONDS
-          NEXT_SNAP=25
-          MAX_WAIT=180
+          NEXT_SNAP=30
+          MAX_WAIT=120
           while kill -0 "$GPID" 2>/dev/null; do
             ELAPSED=$((SECONDS - START))
-            if [ "$ELAPSED" -ge "$NEXT_SNAP" ]; then
-              echo "::group::Import diagnostic at ${ELAPSED}s (PID $GPID)"
+            if [ "$ELAPSED" -ge "$NEXT_SNAP" ] || [ "$ELAPSED" -ge "$MAX_WAIT" ]; then
+              echo "=== Import diagnostic at ${ELAPSED}s (PID $GPID) ==="
               ps -o pid,tid,pcpu,pmem,stat,wchan:24,comm -L -p "$GPID" 2>&1 || true
               echo "--- open non-system fds ---"
               ls -l "/proc/$GPID/fd" 2>&1 | grep -vE 'anon_inode|pipe:|socket:|/dev/|/usr/|/lib' || true
               echo "--- .godot dirs ---"
               ls -la .godot .godot/editor .godot/imported 2>&1 | head -n 40 || true
-              echo "::endgroup::"
-              NEXT_SNAP=$((NEXT_SNAP + 65))
+              echo "=== end diagnostic ==="
+              NEXT_SNAP=$((ELAPSED + 90))
             fi
             if [ "$ELAPSED" -ge "$MAX_WAIT" ]; then
               echo "::warning::godot --import timed out after ${MAX_WAIT}s"
-              head -n 60 .godot/global_script_class_cache.cfg 2>&1 || true
               find assets -name '*.import' 2>/dev/null | sort | head -n 40 || true
               kill -TERM "$GPID" 2>/dev/null || true
               sleep 5
