@@ -25,4 +25,4 @@ jobs:
           sudo chmod +x /usr/local/bin/godot
           rm -f godot.zip
       - name: Import and validate Godot project
-        run: godot --headless --import --quit
+        run: timeout 8m godot --headless --verbose --import
