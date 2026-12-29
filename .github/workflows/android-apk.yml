@@ -68,42 +68,23 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
-      - name: Import project resources
+      - name: Import project resources (two-pass for Godot 4.3 #94555)
         run: |
           set +e
-          stdbuf -oL -eL godot --headless --verbose --audio-driver Dummy --path . --import &
-          GPID=$!
-          START=$SECONDS
-          NEXT_SNAP=30
-          MAX_WAIT=120
-          while kill -0 "$GPID" 2>/dev/null; do
-            ELAPSED=$((SECONDS - START))
-            if [ "$ELAPSED" -ge "$NEXT_SNAP" ] || [ "$ELAPSED" -ge "$MAX_WAIT" ]; then
-              echo "=== Import diagnostic at ${ELAPSED}s (PID $GPID) ==="
-              ps -o pid,tid,pcpu,pmem,stat,wchan:24,comm -L -p "$GPID" 2>&1 || true
-              echo "--- open non-system fds ---"
-              ls -l "/proc/$GPID/fd" 2>&1 | grep -vE 'anon_inode|pipe:|socket:|/dev/|/usr/|/lib' || true
-              echo "--- .godot dirs ---"
-              ls -la .godot .godot/editor .godot/imported 2>&1 | head -n 40 || true
-              echo "=== end diagnostic ==="
-              NEXT_SNAP=$((ELAPSED + 90))
-            fi
-            if [ "$ELAPSED" -ge "$MAX_WAIT" ]; then
-              echo "::warning::godot --import timed out after ${MAX_WAIT}s"
-              find assets -name '*.import' 2>/dev/null | sort | head -n 40 || true
-              kill -TERM "$GPID" 2>/dev/null || true
-              sleep 5
-              kill -KILL "$GPID" 2>/dev/null || true
-              wait "$GPID" 2>/dev/null || true
-              exit 124
-            fi
-            sleep 1
-          done
-          wait "$GPID"
+          echo "=== Pass 1: warm up .godot cache ==="
+          stdbuf -oL -eL timeout -k 5s 30s godot --headless --audio-driver Dummy --path . --editor --quit-after 5 || true
+          echo "=== .godot after pass 1 ==="
+          ls -la .godot .godot/editor .godot/imported 2>&1 || true
+
+          # Break uniform git-checkout timestamps (godotengine/godot#100465)
+          find assets data resources scenes scripts autoload shaders -type f -exec touch -d "2 minutes ago" {} + 2>/dev/null || true
+
+          echo "=== Pass 2: import assets ==="
+          stdbuf -oL -eL timeout -k 10s 90s godot --headless --verbose --audio-driver Dummy --path . --import
           rc=$?
-          if [ "$rc" -ne 0 ]; then
-            echo "::warning::godot --import exited with code $rc"
-            ls -la .godot .godot/editor .godot/imported 2>&1 | head -n 40 || true
+          IMPORTED_COUNT=$(find .godot/imported -type f 2>/dev/null | wc -l)
+          echo "Pass 2 exit=$rc, imported_files=$IMPORTED_COUNT"
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
             exit "$rc"
           fi
       - name: Export debug APK
@@ -114,7 +95,7 @@ jobs:
           set -euo pipefail
           mkdir -p builds/android
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="${HOME}/.android/debug.keystore"
-          stdbuf -oL -eL timeout -k 15s 12m godot --headless --verbose --audio-driver Dummy --path . --export-debug "${EXPORT_NAME}" "${APK_PATH}"
+          stdbuf -oL -eL timeout -k 10s 10m godot --headless --verbose --audio-driver Dummy --path . --export-debug "${EXPORT_NAME}" "${APK_PATH}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: aegis-android-debug-${{ github.sha }}
