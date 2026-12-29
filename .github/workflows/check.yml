@@ -24,5 +24,25 @@ jobs:
           sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           sudo chmod +x /usr/local/bin/godot
           rm -f godot.zip
+      - name: Configure headless Godot editor settings
+        run: |
+          set -euo pipefail
+          mkdir -p "${HOME}/.config/godot"
+          cat > "${HOME}/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          editor/import/use_multiple_threads = false
+          filesystem/import/blender/enabled = false
+          EOF
       - name: Import and validate Godot project
-        run: timeout 8m godot --headless --verbose --import
+        run: |
+          set +e
+          stdbuf -oL -eL timeout -k 15s 6m godot --headless --verbose --audio-driver Dummy --path . --import
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::godot --import exited with code $rc"
+            ls -la .godot .godot/imported 2>&1 | head -n 40 || true
+            find assets -name '*.import' 2>/dev/null | sort | head -n 40 || true
+            exit "$rc"
+          fi

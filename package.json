@@ -1,0 +1,12 @@
+{
+  "name": "aegis-godot4",
+  "version": "0.36.0",
+  "private": true,
+  "type": "module",
+  "description": "AEGIS Godot 4.3+ Forward+/Mobile GDScript project with lightweight zero-WebGL status preview server.",
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "build": "node -e \"console.log('Godot 4.3+ project — open project.godot or run the GitHub Android APK workflow.')\""
+  }
+}

@@ -59,6 +59,8 @@ jobs:
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
+          editor/import/use_multiple_threads = false
+          filesystem/import/blender/enabled = false
           export/android/java_sdk_path = "${JAVA_HOME}"
           export/android/android_sdk_path = "${ANDROID_HOME}"
           export/android/debug_keystore = "${HOME}/.android/debug.keystore"
@@ -66,7 +68,16 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
       - name: Import project resources
-        run: timeout 8m godot --headless --verbose --import
+        run: |
+          set +e
+          stdbuf -oL -eL timeout -k 15s 6m godot --headless --verbose --audio-driver Dummy --path . --import
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::godot --import exited with code $rc"
+            ls -la .godot .godot/imported 2>&1 | head -n 40 || true
+            find assets -name '*.import' 2>/dev/null | sort | head -n 40 || true
+            exit "$rc"
+          fi
       - name: Export debug APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
@@ -75,7 +86,7 @@ jobs:
           set -euo pipefail
           mkdir -p builds/android
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="${HOME}/.android/debug.keystore"
-          godot --headless --verbose --export-debug "${EXPORT_NAME}" "${APK_PATH}"
+          stdbuf -oL -eL timeout -k 15s 12m godot --headless --verbose --audio-driver Dummy --path . --export-debug "${EXPORT_NAME}" "${APK_PATH}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: aegis-android-debug-${{ github.sha }}
