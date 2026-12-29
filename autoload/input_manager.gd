@@ -30,7 +30,7 @@ func _apply_saved_keybinds() -> void:
 func _set_action_key(action_id: String, keycode: int) -> void:
 	InputMap.action_erase_events(action_id)
 	var ev := InputEventKey.new()
-	ev.physical_keycode = keycode
+	ev.physical_keycode = keycode as Key
 	InputMap.action_add_event(action_id, ev)
 
 

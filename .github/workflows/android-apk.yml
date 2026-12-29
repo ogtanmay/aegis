@@ -9,15 +9,16 @@ permissions:
   contents: read
 
 env:
-  GODOT_VERSION: 4.3-stable
-  GODOT_TEMPLATE_DIR: 4.3.stable
+  GODOT_VERSION: 4.4.1-stable
+  GODOT_TEMPLATE_DIR: 4.4.1.stable
+  GODOT_SETTINGS_FILE: editor_settings-4.4.tres
   EXPORT_NAME: Android
   APK_PATH: builds/android/AEGIS-debug.apk
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,9 +30,9 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           packages: ''
-      - name: Install Android SDK components for Godot 4.3
-        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-      - name: Install Godot 4.3 and export templates
+      - name: Install Android SDK components
+        run: sdkmanager "platform-tools" "platforms;android-34" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
+      - name: Install Godot 4.4.1 and export templates
         run: |
           set -euo pipefail
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
@@ -56,7 +57,7 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US" \
               -validity 9999 -deststoretype pkcs12
           fi
-          cat > "${HOME}/.config/godot/editor_settings-4.3.tres" <<EOF
+          cat > "${HOME}/.config/godot/${GODOT_SETTINGS_FILE}" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
@@ -68,25 +69,19 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
-      - name: Import project resources (two-pass for Godot 4.3 #94555)
+      - name: Smoke test headless Godot binary
         run: |
-          set +e
-          echo "=== Pass 1: warm up .godot cache ==="
-          stdbuf -oL -eL timeout -k 5s 30s godot --headless --audio-driver Dummy --path . --editor --quit-after 5 || true
-          echo "=== .godot after pass 1 ==="
-          ls -la .godot .godot/editor .godot/imported 2>&1 || true
-
-          # Break uniform git-checkout timestamps (godotengine/godot#100465)
-          find assets data resources scenes scripts autoload shaders -type f -exec touch -d "2 minutes ago" {} + 2>/dev/null || true
-
-          echo "=== Pass 2: import assets ==="
-          stdbuf -oL -eL timeout -k 10s 90s godot --headless --verbose --audio-driver Dummy --path . --import
-          rc=$?
-          IMPORTED_COUNT=$(find .godot/imported -type f 2>/dev/null | wc -l)
-          echo "Pass 2 exit=$rc, imported_files=$IMPORTED_COUNT"
-          if [ "$rc" -ne 0 ] && [ "$rc" -ne 124 ]; then
-            exit "$rc"
-          fi
+          set -euo pipefail
+          mkdir -p /tmp/empty_godot
+          printf 'config_version=5\n[application]\nconfig/name="smoke"\n' > /tmp/empty_godot/project.godot
+          stdbuf -oL -eL timeout -k 5s 20s godot --headless --audio-driver Dummy --path /tmp/empty_godot --import
+          rm -rf /tmp/empty_godot
+          echo "Smoke import OK"
+      - name: Import project resources
+        run: |
+          set -euo pipefail
+          stdbuf -oL -eL timeout -k 10s 4m godot --headless --verbose --audio-driver Dummy --path . --import
+          echo "Imported files: $(find .godot/imported -type f 2>/dev/null | wc -l)"
       - name: Export debug APK
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
@@ -95,7 +90,7 @@ jobs:
           set -euo pipefail
           mkdir -p builds/android
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="${HOME}/.android/debug.keystore"
-          stdbuf -oL -eL timeout -k 10s 10m godot --headless --verbose --audio-driver Dummy --path . --export-debug "${EXPORT_NAME}" "${APK_PATH}"
+          stdbuf -oL -eL timeout -k 10s 8m godot --headless --verbose --audio-driver Dummy --path . --export-debug "${EXPORT_NAME}" "${APK_PATH}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: aegis-android-debug-${{ github.sha }}

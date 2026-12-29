@@ -6,17 +6,18 @@ permissions:
   contents: read
 
 env:
-  GODOT_VERSION: 4.3-stable
+  GODOT_VERSION: 4.4.1-stable
+  GODOT_SETTINGS_FILE: editor_settings-4.4.tres
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install Godot 4.3 headless binary
+      - name: Install Godot 4.4.1 headless binary
         run: |
           set -euo pipefail
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
@@ -28,24 +29,23 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "${HOME}/.config/godot"
-          cat > "${HOME}/.config/godot/editor_settings-4.3.tres" <<EOF
+          cat > "${HOME}/.config/godot/${GODOT_SETTINGS_FILE}" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
           editor/import/use_multiple_threads = false
           filesystem/import/blender/enabled = false
           EOF
-      - name: Import and validate Godot project (two-pass for Godot 4.3 #94555)
+      - name: Smoke test headless Godot binary
         run: |
-          set +e
-          echo "=== Pass 1: warm up .godot cache ==="
-          stdbuf -oL -eL timeout -k 5s 30s godot --headless --audio-driver Dummy --path . --editor --quit-after 5 || true
-          find assets data resources scenes scripts autoload shaders -type f -exec touch -d "2 minutes ago" {} + 2>/dev/null || true
-          echo "=== Pass 2: import assets ==="
-          stdbuf -oL -eL timeout -k 10s 90s godot --headless --verbose --audio-driver Dummy --path . --import
-          rc=$?
-          echo "Pass 2 exit=$rc, imported_files=$(find .godot/imported -type f 2>/dev/null | wc -l)"
-          ls -la .godot .godot/editor .godot/imported 2>&1 | head -n 40 || true
-          if [ "$rc" -ne 0 ]; then
-            exit "$rc"
-          fi
+          set -euo pipefail
+          mkdir -p /tmp/empty_godot
+          printf 'config_version=5\n[application]\nconfig/name="smoke"\n' > /tmp/empty_godot/project.godot
+          stdbuf -oL -eL timeout -k 5s 20s godot --headless --audio-driver Dummy --path /tmp/empty_godot --import
+          rm -rf /tmp/empty_godot
+          echo "Smoke import OK"
+      - name: Import and validate Godot project
+        run: |
+          set -euo pipefail
+          stdbuf -oL -eL timeout -k 10s 4m godot --headless --verbose --audio-driver Dummy --path . --import
+          echo "Imported files: $(find .godot/imported -type f 2>/dev/null | wc -l)"
